@@ -546,7 +546,7 @@ function sitPose(hm, seatY) {
 /* ---------- Personas reales (ustedes dos), estilo low-poly detallado ---------- */
 function makePerson(o) {
   const h = o.h, chad = o.build === 'chad';
-  const legL = h * 0.47, torsoL = h * 0.3, headH = h * 0.14, armL = h * 0.36;
+  const legL = h * 0.47, torsoL = h * 0.3, headH = h * 0.16, armL = h * 0.36;
   const shW = chad ? 0.56 : 0.38, waist = chad ? 0.36 : 0.29, armW = chad ? 0.14 : 0.092, legW = chad ? 0.16 : 0.12;
   const skin = o.skin, hair = o.hair || 0x111111, root = new THREE.Group(), parts = {};
   const S = sphM;
@@ -595,9 +595,9 @@ function makePerson(o) {
   });
   // cabeza
   const head = new THREE.Group(); head.position.y = legL + torsoL + 0.02; root.add(head);
-  cyl(chad ? 0.07 : 0.052, chad ? 0.08 : 0.06, 0.13, 8, skin, head, 0, 0.03, 0);
+  cyl(chad ? 0.075 : 0.055, chad ? 0.085 : 0.062, 0.09, 8, skin, head, 0, 0.02, 0);
   const hw = headH * 0.42;
-  const hc = new THREE.Group(); hc.position.y = 0.1 + hw * 1.15; head.add(hc);
+  const hc = new THREE.Group(); hc.position.y = 0.04 + hw * 1.15; head.add(hc);
   S(hw, skin, hc, 0, 0.02 * hw, 0, 0.92, 1.08, 1.0);
   if (chad) {
     box(hw * 1.55, hw * 0.62, hw * 1.35, skin, hc, 0, -hw * 0.62, hw * 0.1);
@@ -1682,10 +1682,10 @@ function zoneGroup(c) {
   const dBar = mobaBar('Dragón Infernal', null, ['#ff8a3a', '#b8301a'], true); dBar.sprite.position.set(PX, 3.6, PZ - 0.3); g.add(dBar.sprite);
 
   // ---- La jungla: venado espíritu ----
-  const FX = PX, FZ = 2.7;
-  const fawn = makeFawn(); fawn.scale.setScalar(1.15); fawn.position.set(FX, 0, FZ); fawn.rotation.y = Math.PI; g.add(fawn); col(FX, FZ, 0.5);
+  const FX = PX + 2.1, FZ = 2.0;
+  const fawn = makeFawn(); fawn.scale.setScalar(1.15); fawn.position.set(FX, 0, FZ); fawn.rotation.y = Math.atan2(PX - FX, (PZ - 0.3) - FZ); g.add(fawn); col(FX, FZ, 0.5);
   const fd = fawn.userData;
-  const fBar = mobaBar(CONFIG.league.jungla, '18', ['#4fd36a', '#1d8a35']); fBar.sprite.position.set(FX, 2.35, FZ); g.add(fBar.sprite); fBar.set(0.82);
+  const fBar = mobaBar(CONFIG.league.jungla, '18', ['#4fd36a', '#1d8a35']); fBar.sprite.position.set(FX, 2.45, FZ); g.add(fBar.sprite); fBar.set(0.82);
   g.updateMatrixWorld();
   const fW = w(FX, FZ - 0.3), dW = w(PX, PZ + 0.9);
   const dirFD = V(dW.x - fW.x, 0, dW.z - fW.z), dFD = dirFD.length(); dirFD.normalize();
