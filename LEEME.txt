@@ -1,0 +1,12 @@
+CUMPLE-LOBBY  (regalo para Fran - 12 de diciembre)
+================================================
+index.html  -> ábrelo con doble clic en Chrome/Edge para jugar (necesita internet)
+config.js   -> PANEL DE CONTROL: nombres, textos, cartas, frases, colores de ropa, ajustes
+game.js     -> el motor del juego (lo edita Claude)
+sonidos/    -> (opcional) archivos .mp3; ver GUIA-SONIDOS.txt
+
+Teclas: WASD mover, mouse mirar, Shift correr, E interactuar, M silenciar, F ver FPS, Esc pausa.
+Si va lento: en config.js pon sombras: false o calidad: 1
+
+Todos los personajes y objetos son diseños propios hechos en código (no usa modelos descargados).
+Proyecto personal de fans, sin relación con Riot Games, Roblox, Sandbox Interactive ni HoYoverse.

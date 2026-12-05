@@ -1,0 +1,44 @@
+GUÍA PASO A PASO: AGREGAR SONIDOS AL JUEGO
+==========================================
+El juego funciona sin sonido. Cada archivo que agregues se activa solo.
+
+PASO 1 - Crear la carpeta
+  Dentro de Documents\cumple-lobby crea una carpeta llamada:  sonidos
+  (clic derecho > Nuevo > Carpeta)
+
+PASO 2 - Entrar a Pixabay (gratis, sin derechos de autor)
+  Música:   https://pixabay.com/music/
+  Efectos:  https://pixabay.com/sound-effects/
+  Puede pedirte crear una cuenta gratis para descargar.
+
+PASO 3 - Buscar y descargar cada sonido
+  Escribe la búsqueda sugerida, escucha con el botón play,
+  y pulsa "Download" en el que te guste (formato MP3).
+
+  NOMBRE DEL ARCHIVO   QUÉ ES                         BUSCAR EN PIXABAY
+  -------------------  -----------------------------  ------------------------------
+  musica.mp3           música de fondo (se repite)    lofi chill relaxing   (en Música)
+  ambiente.mp3         pájaros/naturaleza (se repite) birds forest ambience
+  rio.mp3              río (suena más cerca del río)  river stream water
+  lluvia.mp3           lluvia (solo zona Genshin)     light rain loop
+  gong.mp3             el gong                        gong hit
+  regalo.mp3           al abrir el regalo             celebration fanfare  o  party horn
+  cofre.mp3            al abrir un cofre              treasure chest open  o  coin
+  golpe.mp3            golpe al muñeco                punch hit
+  carta.mp3            abrir el buzón                 paper letter open
+  pesca.mp3            cuando pescas algo             water splash
+
+PASO 4 - Renombrar
+  Los archivos descargados tienen nombres largos. Renómbralos EXACTAMENTE
+  como la primera columna (en minúsculas, sin espacios) y muévelos a la
+  carpeta "sonidos".
+
+  Truco: en Windows, si no ves ".mp3" al final, no lo escribas;
+  solo pon el nombre (por ejemplo: musica).
+
+PASO 5 - Probar
+  Abre index.html, haz clic para entrar y escucha.
+  La tecla M silencia todo.
+
+Volumen: en config.js cambia volumenMusica y volumenAmbiente (de 0 a 1).
+Si algo no suena, revisa que el nombre esté bien escrito y que esté dentro de "sonidos".

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Lobby de Fran</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--cream:#fff6e8;--gold:#ffd166;--coral:#e85d75;--lilac:#9f93de;--pink:#f6c3d3;--wood:#6b4a2e}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f3d2dc;font-family:'Fredoka','Trebuchet MS',system-ui,sans-serif;color:#4a3424}
+  canvas{display:block;transition:filter 1.2s}
+  canvas.gray{filter:grayscale(.85) brightness(.92)}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+  /* ---------- pantallas a pantalla completa ---------- */
+  .screen{position:fixed;inset:0;z-index:10;transition:opacity .6s;user-select:none}
+  .screen.off{opacity:0;pointer-events:none}
+
+  /* ---------- BIENVENIDA ---------- */
+  #welcome{backdrop-filter:blur(7px) saturate(1.1);-webkit-backdrop-filter:blur(7px);
+    background:radial-gradient(ellipse at 50% 42%,rgba(255,240,246,.18),rgba(110,80,140,.28))}
+  .center{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;width:min(1100px,92vw)}
+  .t1{font-weight:600;font-size:clamp(22px,3.6vw,50px);line-height:1.1;color:var(--cream);letter-spacing:1px;
+    text-shadow:0 3px 0 rgba(120,60,80,.35),0 10px 30px rgba(70,30,60,.4)}
+  .t2{font-weight:700;font-size:clamp(64px,11vw,150px);line-height:.95;color:var(--gold);letter-spacing:4px;margin-top:6px;
+    text-shadow:0 6px 0 #c07a2a,0 16px 40px rgba(70,30,20,.45)}
+  .mission{margin-top:14px;font-size:clamp(17px,1.8vw,24px);font-weight:500;color:var(--cream);text-shadow:0 2px 10px rgba(60,30,50,.5);
+    display:flex;align-items:center;justify-content:center;gap:14px}
+  .gem{width:11px;height:11px;background:var(--gold);transform:rotate(45deg);box-shadow:0 0 10px var(--gold);display:inline-block}
+  #enter{margin-top:30px;display:inline-block;padding:16px 70px;border-radius:999px;cursor:pointer;
+    font:700 clamp(24px,2.4vw,32px)/1 'Fredoka',sans-serif;letter-spacing:4px;color:#fff;border:4px solid var(--gold);
+    background:linear-gradient(180deg,#ff94a4,#e85d75 60%,#d8435e);
+    box-shadow:0 8px 0 #a8324a,0 18px 30px rgba(120,30,50,.35);animation:glow 2.2s ease-in-out infinite;transition:transform .15s,box-shadow .15s}
+  #enter:hover{transform:translateY(-4px) scale(1.03)}
+  #enter:active{transform:translateY(5px);box-shadow:0 3px 0 #a8324a,0 8px 14px rgba(120,30,50,.3)}
+  @keyframes glow{0%,100%{filter:drop-shadow(0 0 0 rgba(255,209,102,0))}50%{filter:drop-shadow(0 0 18px rgba(255,209,102,.85))}}
+
+  /* teclas flotantes */
+  .float{animation:bob 3.2s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+  .key{width:66px;height:66px;border-radius:15px;display:grid;place-items:center;
+    font:700 28px 'Fredoka',sans-serif;color:var(--wood);background:linear-gradient(180deg,#fffcf4,#f1e1c6);
+    border:2px solid #d2a777;box-shadow:0 8px 0 #b88a5a,0 18px 24px rgba(70,35,30,.3);transition:transform .08s,box-shadow .08s,background .15s}
+  .key.pressed{transform:translateY(7px);box-shadow:0 1px 0 #b88a5a,0 4px 10px rgba(70,35,30,.3);background:linear-gradient(180deg,#fff2b8,var(--gold))}
+  .lbl{font:600 17px 'Fredoka',sans-serif;color:var(--cream);text-shadow:0 2px 8px rgba(60,30,50,.6);letter-spacing:1px}
+  #wasd{position:absolute;left:5vw;bottom:7vh;display:grid;grid-template-columns:repeat(3,66px);gap:12px;justify-items:center}
+  #wasd .w{grid-column:2;grid-row:1}
+  #wasd .a{grid-column:1;grid-row:2}#wasd .s{grid-column:2;grid-row:2}#wasd .d{grid-column:3;grid-row:2}
+  #wasd .lbl{grid-column:1/4;grid-row:3;margin-top:8px}
+  #mouse{position:absolute;right:6vw;bottom:7vh;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .mouse{width:46px;height:68px;border-radius:24px;position:relative;background:linear-gradient(180deg,#fffcf4,#f1e1c6);
+    border:2px solid #d2a777;box-shadow:0 7px 0 #b88a5a,0 16px 22px rgba(70,35,30,.3);transition:transform .2s}
+  .mouse::before{content:'';position:absolute;left:50%;top:0;width:2px;height:28px;background:#d2a777}
+  .mouse::after{content:'';position:absolute;left:50%;top:10px;width:8px;height:13px;margin-left:-4px;border-radius:4px;background:var(--coral)}
+  #mouse .lbl{font-size:15px}
+  #col{position:absolute;right:3.2vw;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:14px;align-items:flex-end}
+  .row{display:flex;align-items:center;gap:12px}
+  .row .lbl{font-size:15px}
+  .key.sm{width:auto;min-width:44px;height:40px;padding:0 10px;font-size:15px;border-radius:11px;box-shadow:0 5px 0 #b88a5a,0 10px 16px rgba(70,35,30,.28)}
+  .key.sm.pressed{transform:translateY(4px);box-shadow:0 1px 0 #b88a5a}
+  @media (max-width:760px){#col{display:none}#wasd{transform:scale(.8);transform-origin:left bottom}}
+
+  /* ---------- CARGA ---------- */
+  #loading{background:#f6c3d3;overflow:hidden;display:grid;place-items:center;z-index:12}
+  #loading .blob{position:absolute;width:55vmax;height:55vmax;border-radius:50%;filter:blur(70px);opacity:.75;animation:drift 8s ease-in-out infinite alternate}
+  .b1{background:var(--lilac);left:-15vmax;top:-20vmax}
+  .b2{background:var(--gold);right:-18vmax;bottom:-25vmax;animation-delay:-3s!important}
+  .b3{background:#ff9fb2;left:30%;top:40%;width:35vmax!important;height:35vmax!important;animation-delay:-5s!important}
+  @keyframes drift{to{transform:translate(6vmax,4vmax) scale(1.1)}}
+  .ld{position:relative;text-align:center}
+  #ltext{font:600 clamp(26px,3.4vw,44px) 'Fredoka',sans-serif;color:var(--cream);text-shadow:0 3px 0 rgba(120,60,80,.3),0 10px 30px rgba(70,30,60,.3);min-height:1.3em}
+  .bar{width:min(320px,70vw);height:6px;border-radius:6px;background:rgba(255,255,255,.45);margin:18px auto 0;overflow:hidden}
+  #lfill{height:100%;width:0;background:var(--gold);border-radius:6px;box-shadow:0 0 12px var(--gold)}
+
+  /* ---------- PAUSA ---------- */
+  #pause{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(90,60,110,.28);display:grid;place-items:center;z-index:14}
+  .pbox{text-align:center}
+  .ptitle{font:700 clamp(56px,8vw,96px)/1 'Fredoka',sans-serif;color:var(--cream);letter-spacing:6px;text-shadow:0 5px 0 rgba(120,60,80,.35),0 14px 36px rgba(60,30,50,.4)}
+  .prog{margin:18px 0 10px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .pill{display:inline-block;background:rgba(255,246,232,.92);border:2px solid #c89b6a;border-radius:20px;padding:6px 14px;font-weight:600;font-size:15px;color:#4a3424}
+  .pill.done{background:#d9f2c8;border-color:#6aa85a}
+  #mute{cursor:pointer;margin-bottom:26px;font:600 15px 'Fredoka',sans-serif;color:var(--wood);background:rgba(255,246,232,.9);border:2px solid #c89b6a;border-radius:20px;padding:7px 18px}
+  #mute:hover{background:#fff}
+  .pbtns{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;align-items:center}
+  .btn{cursor:pointer;border-radius:999px;padding:15px 40px;font:700 24px 'Fredoka',sans-serif;letter-spacing:2px;transition:transform .15s;position:relative}
+  .happy{color:#3d5a1e;background:linear-gradient(180deg,#fff08a,#b8e07a 55%,#8fd17a);border:4px solid #fff;box-shadow:0 7px 0 #5a9a4a,0 16px 26px rgba(50,90,40,.35)}
+  .happy:hover{animation:bounce .5s ease infinite}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px) scale(1.04)}}
+  .sad{color:#e3e8f0;background:linear-gradient(180deg,#a9b3c3,#7e889a);border:4px solid #c9d0db;box-shadow:0 5px 0 #5b6474,0 10px 18px rgba(40,50,70,.3);
+    transform:rotate(-2deg);font-size:20px;padding:12px 30px;letter-spacing:3px}
+  .sad:hover{animation:shake .35s linear infinite}
+  .sad:hover::after{content:'noo...';position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:12px;font:500 16px 'Fredoka';color:#e3e8f0;letter-spacing:1px;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+  @keyframes shake{0%,100%{transform:rotate(-2deg) translateX(0)}25%{transform:rotate(-3deg) translateX(-3px)}75%{transform:rotate(-1deg) translateX(3px)}}
+
+  /* ---------- HUD del juego ---------- */
+  #hud{position:fixed;top:14px;left:16px;display:none;pointer-events:none}
+  #hud .pill{margin-right:6px}
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #0006;pointer-events:none;display:none}
+  .paper{background:#fff6e8f2;border:3px solid #c89b6a;border-radius:20px;box-shadow:0 12px 40px rgba(90,50,30,.25)}
+  #tip{position:fixed;bottom:13%;left:50%;transform:translateX(-50%);background:#fff6e8ee;border:2px solid #c89b6a;padding:8px 18px;border-radius:20px;font-size:17px;font-weight:600;display:none;pointer-events:none}
+  #card{position:fixed;bottom:22%;left:50%;transform:translateX(-50%) translateY(20px);width:min(620px,86vw);opacity:0;transition:.25s;pointer-events:none;padding:16px 22px}
+  #card.show{opacity:1;transform:translateX(-50%)}
+  #card h2{margin:0 0 6px;font-size:20px;color:#b23a52;font-weight:600}
+  #card p{margin:0;font-size:17px;line-height:1.45}
+  #final{position:fixed;left:50%;top:50%;transform:translate(-50%,-40%);opacity:0;transition:1.2s;pointer-events:none;width:min(640px,88vw);padding:26px 32px;text-align:center}
+  #final.show{opacity:1;transform:translate(-50%,-50%)}
+  #final h1{margin:0;color:#d8435e;font-size:clamp(28px,4.5vw,46px);font-weight:700;text-shadow:0 3px 0 #ffd166}
+  #final .age{font-size:22px;font-weight:600;color:#c07a2a;margin:4px 0 12px}
+  #final p{font-size:17px;line-height:1.55;margin:0;white-space:pre-line;max-height:52vh;overflow:auto}
+  #final small{display:block;margin-top:14px;opacity:.7}
+  #fps{position:fixed;top:14px;right:16px;display:none}
+  #fps.show{display:block}
+</style>
+</head>
+<body>
+
+<!-- BIENVENIDA -->
+<div id="welcome" class="screen">
+  <div class="center">
+    <div class="t1" id="t1">BIENVENIDO AL LUGAR DE LOS RECUERDOS,</div>
+    <div class="t2" id="t2">FRAN</div>
+    <div class="mission" id="mission">4 zonas <span class="gem"></span> 1 regalo</div>
+    <div id="enter" role="button" tabindex="0">ENTRAR</div>
+  </div>
+  <div id="wasd">
+    <div class="float w" style="animation-delay:-.2s"><div class="key" data-k="KeyW">W</div></div>
+    <div class="float a" style="animation-delay:-.6s"><div class="key" data-k="KeyA">A</div></div>
+    <div class="float s" style="animation-delay:-.6s"><div class="key" data-k="KeyS">S</div></div>
+    <div class="float d" style="animation-delay:-.6s"><div class="key" data-k="KeyD">D</div></div>
+    <div class="lbl">moverse</div>
+  </div>
+  <div id="mouse" class="float" style="animation-delay:-2.1s"><div class="mouse" id="mouseIcon"></div><div class="lbl">mirar</div></div>
+  <div id="col">
+    <div class="row float" style="animation-delay:-.3s"><span class="lbl">correr</span><div class="key sm" data-k="ShiftLeft">Shift</div></div>
+    <div class="row float" style="animation-delay:-.9s"><span class="lbl">interactuar</span><div class="key sm" data-k="KeyE">E</div></div>
+    <div class="row float" style="animation-delay:-1.5s"><span class="lbl">silenciar</span><div class="key sm" data-k="KeyM">M</div></div>
+    <div class="row float" style="animation-delay:-2.1s"><span class="lbl">ver FPS</span><div class="key sm" data-k="KeyF">F</div></div>
+    <div class="row float" style="animation-delay:-2.7s"><span class="lbl">pausa</span><div class="key sm" data-k="Escape">Esc</div></div>
+  </div>
+</div>
+
+<!-- CARGA -->
+<div id="loading" class="screen off">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <div class="ld"><div id="ltext">Cargando planeta...</div><div class="bar"><div id="lfill"></div></div></div>
+</div>
+
+<!-- PAUSA -->
+<div id="pause" class="screen off">
+  <div class="pbox">
+    <div class="ptitle">PAUSA</div>
+    <div class="prog"><span class="pill" id="pz">⭐ Zonas 0/4</span><span class="pill" id="pc">🪙 Cofres 0/5</span></div>
+    <div id="mute" role="button" tabindex="0">🔊 Sonido: sí</div>
+    <div class="pbtns">
+      <div class="btn happy" id="cont" role="button" tabindex="0">😊 CONTINUAR</div>
+      <div class="btn sad" id="exit" role="button" tabindex="0">😢 SALIR</div>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud"><span class="pill" id="hudz">⭐ Zonas <span id="zc">0</span>/4</span><span class="pill">🪙 Cofres <span id="cc">0</span>/5</span></div>
+<div id="cross"></div>
+<div id="tip"></div>
+<div id="card" class="paper"><h2 id="ct"></h2><p id="cp"></p></div>
+<div id="final" class="paper"><h1 id="fttl"></h1><div class="age" id="fage"></div><p id="fmsg"></p><small>Pulsa R para volver a pasear</small></div>
+<div id="fps" class="pill">-- FPS</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="config.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
