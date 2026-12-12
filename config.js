@@ -86,6 +86,23 @@ const CONFIG = {
                   "Pimpón tiró 80 deseos y le salió un palo. Como a todos."]
   },
 
+  /* ---- Isla "El Comienzo" (ARK) ---- */
+  ark: {
+    tribu: ["¡Feliz cumple, fran1212! La tribu NAMELESS completa vino a celebrar.",
+            "4XM lleva la corona, pero hoy el rey eres tú.",
+            "Ocho personas, cero titanes. Pero hay torta."],
+    meli: ["Me cagearon un ratito nomás... ¿alguien tiene la llave?",
+           "La tribu enemiga me secuestró justo antes de la raid. Mala suerte, ¿no?",
+           "Sigo aquí. Feliz cumple igual, Fran."],
+    titanes: ["Ahí están los titanes que tanto nos costó domesticar, guardados en la data de la otra tribu.",
+              "Nos preparamos semanas para la raid... y se quedaron con Meli. Raid cancelada."],
+    trex: ["Se llama T-rex. Muy original, lo sabemos.", "Montura de hierro, dientes de sobra. El mejor tame de la tribu."],
+    dinos: ["Tame de la tribu NAMELESS. Lo cuidamos más que a Meli.", "Costó días domesticarlo. Valió la pena."],
+    dodo: ["El dodo es el verdadero jefe de la tribu.", "Este dodo ha sobrevivido más que todos nosotros juntos."],
+    base: ["La base de la tribu NAMELESS. Paja, troncos y mucha fe.", "Aquí nadie duerme de noche: siempre hay alguien raideando."],
+    caja: ["La caja de suministros traía... una bengala y dos bayas. Clásico."]
+  },
+
   /* ---- Interactivos ---- */
   cartas: [
     "Carta 1: ¿Te acuerdas de la primera vez que nos gankearon en Albion? Yo sí. Todavía duele.",
