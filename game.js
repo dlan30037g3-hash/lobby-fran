@@ -1507,7 +1507,7 @@ function makeStormWyvern() {
   sphM(0.34, T, head, 0, 0, 0, 1, 0.8, 1.2); box(0.3, 0.2, 0.5, T, head, 0, -0.06, 0.45);
   [-1, 1].forEach(s => { sphM(0.06, Y, head, s * 0.2, 0.08, 0.28, 1, 0.7, 0.7, { noShadow: true }); const h = mesh(new THREE.ConeGeometry(0.06, 0.55, 5), Y, head, s * 0.18, 0.25, -0.3); h.rotation.set(-1.3, 0, s * -0.25); });
   const wm = new THREE.MeshPhongMaterial({ color: 0x3a9aac, side: THREE.DoubleSide, flatShading: true, shininess: 0 });
-  const wings = [-1, 1].map(s => { const wg = new THREE.Group(); wg.position.set(s * 0.5, 0.35, 0.2); b.add(wg); const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s * 1.5, 0.9); sh.lineTo(s * 3.0, 0.7); sh.lineTo(s * 2.4, -0.2); sh.lineTo(s * 1.6, -0.6); sh.lineTo(s * 0.9, -0.3); sh.lineTo(0, -0.5); const w = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); w.rotation.x = -Math.PI / 2 + 0.2; wg.add(w); box(2.9, 0.05, 0.05, Y, wg, s * 1.5, 0.05, -0.3, { noShadow: true }).rotation.y = s * -0.3; return wg; });
+  const wings = [-1, 1].map(s => { const wg = new THREE.Group(); wg.position.set(s * 0.5, 0.35, 0.2); b.add(wg); const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s * 1.5, 0.9); sh.lineTo(s * 3.0, 0.7); sh.lineTo(s * 2.4, -0.2); sh.lineTo(s * 1.6, -0.6); sh.lineTo(s * 0.9, -0.3); sh.lineTo(0, -0.5); const w = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); w.rotation.x = -Math.PI / 2 + 0.55; wg.add(w); box(2.9, 0.05, 0.05, Y, wg, s * 1.5, 0.05, -0.3, { noShadow: true }).rotation.y = s * -0.3; return wg; });
   [-1, 1].forEach(s => { const lg = new THREE.Group(); lg.position.set(s * 0.35, -0.4, -0.4); b.add(lg); cyl(0.12, 0.08, 0.7, 6, T2, lg, 0, -0.35, 0); box(0.2, 0.08, 0.3, T2, lg, 0, -0.72, 0.08); });
   const tail = []; let prev = b, pz = -1.0;
   for (let i = 0; i < 7; i++) { const tg = new THREE.Group(); tg.position.set(0, 0, pz); prev.add(tg); sphM(0.22 - i * 0.025, i % 2 ? T : T2, tg, 0, 0, -0.22, 1, 1, 1.6); tail.push(tg); prev = tg; pz = -0.4; }
@@ -2848,7 +2848,7 @@ mainPillar.beamG.visible = false; mainPillar.sp.active = false;
 anims.push(() => {
   if (!pillarOn && zonesVisited.size >= 4) {
     pillarOn = true; mainPillar.beamG.visible = true; mainPillar.sp.active = true;
-    setTimeout(() => say('✨ Algo se encendió', 'Una luz apareció en el centro de la isla. Entra en ella.', 8), 4500);
+    setTimeout(() => { if (curWorld === 'main') say('✨ Algo se encendió', 'Una luz apareció en el centro de la isla. Entra en ella.', 8); }, 4500);
   }
 });
 // donde estaba el regalo: flores y un cartel
@@ -2875,7 +2875,7 @@ buildWorld = 'ark';
     const n = Math.sin(x * 0.23) * Math.cos(z * 0.19);
     return JG[Math.floor((n + 1) / 2 * JG.length + rnd()) % JG.length];
   }, 16, 84);
-  const keep = [[0, 0, 7], [-12, -9, 8], [0, 17, 3.5], [0, 21.5, 3], [8, -6, 4], [-14, 8, 4], [6, 3, 2.6], [-18, -18, 5], [16, -14, 3.5], [-9, 15, 3], [-19, 4, 2.5], [17, 8, 3]];
+  const keep = [[0, 0, 7], [-12, -9, 8], [0, 17, 3.5], [0, 21.5, 3], [4.6, 11.2, 2.2], [8, -6, 4], [-14, 8, 4], [6, 3, 2.6], [-18, -18, 5], [16, -14, 3.5], [-9, 15, 3], [-19, 4, 2.5], [17, 8, 3], [15, 5, 5]];
   const free = (x, z, pad) => {
     if (!arkInside(x, z, 1.8)) return false;
     if (Math.abs(x) < 2.6 && z > 3 && z < 22) return false;
@@ -2914,9 +2914,9 @@ buildWorld = 'ark';
     origin: () => { const a = Math.random() * TAU, r = rr(6, 28); return V(Math.cos(a) * r, rr(0.3, 1.2), Math.sin(a) * r); }, vel: () => V(rr(-0.3, 0.3), 0.02, rr(-0.3, 0.3)) });
 
   // ---- Cartel de entrada y pilar de regreso ----
-  const sign = arkPanel(['EL COMIENZO', 'Tribu NAMELESS'], 3.4, 1.1); sign.position.set(2.8, 2.6, 14.5); sign.rotation.y = -0.35; scene.add(sign);
-  [-1, 1].forEach(s => { cyl(0.08, 0.1, 2.2, 6, 0x6b4a2e, scene, 2.8 + s * 1.3 * Math.cos(0.35), 1.1, 14.5 + s * 1.3 * Math.sin(0.35)); });
-  solid(2.8, 14.5, 0.5);
+  const sign = arkPanel(['EL COMIENZO', 'Tribu NAMELESS'], 3.4, 1.1); sign.position.set(4.6, 2.6, 11.2); sign.rotation.y = -0.45; scene.add(sign);
+  [-1, 1].forEach(s => { cyl(0.08, 0.1, 2.2, 6, 0x6b4a2e, scene, 4.6 + s * 1.3 * Math.cos(0.45), 1.1, 11.2 - s * 1.3 * Math.sin(0.45)); });
+  solid(4.6, 11.2, 0.8);
   anims.push(t => { sign.position.y = 2.6 + Math.sin(t * 1.3) * 0.05; });
   lightPillar(scene, ARK_RET.x, ARK_RET.z, 0x5ff0ff, ['VOLVER', 'al lobby']);
   for (let i = 0; i < 9; i++) disc(rr(-0.6, 0.6), 5 + i * 1.6, rr(0.7, 1.0), DIRT, 0.11, 7);
@@ -2924,10 +2924,10 @@ buildWorld = 'ark';
   // ---- La fiesta: regalo, cartel y la tribu ----
   GIFT.x = 0; GIFT.z = 0;
   buildGift();
-  const banner = arkPanel(['FELIZ CUMPLE FRAN1212', 'Tribu NAMELESS'], 6.2, 1.3, { title: '#ffe36b' }); banner.position.set(0, 3.5, -5.4); scene.add(banner);
-  [-1, 1].forEach(s => { cyl(0.12, 0.15, 4.3, 6, 0x6b4a2e, scene, s * 3.4, 2.15, -5.4); solid(s * 3.4, -5.4, 0.3); mesh(new THREE.ConeGeometry(0.18, 0.4, 5), 0xffd166, scene, s * 3.4, 4.45, -5.4); });
+  const banner = arkPanel(['FELIZ CUMPLE FRAN1212', 'Tribu NAMELESS'], 6.2, 1.3, { title: '#ffe36b' }); banner.position.set(0, 4.6, -5.4); scene.add(banner);
+  [-1, 1].forEach(s => { cyl(0.12, 0.15, 5.4, 6, 0x6b4a2e, scene, s * 3.4, 2.7, -5.4); solid(s * 3.4, -5.4, 0.3); mesh(new THREE.ConeGeometry(0.18, 0.4, 5), 0xffd166, scene, s * 3.4, 5.55, -5.4); });
   const pcol = [0xff6b8b, 0xffd166, 0x7ee0ff, 0xb57bff, 0x7dff9a];
-  for (let i = 0; i < 14; i++) { const x = -3.2 + i * 0.49, y = 2.7 - Math.sin(i / 13 * Math.PI) * 0.4; const f = mesh(new THREE.ConeGeometry(0.16, 0.34, 3), pcol[i % 5], scene, x, y, -5.3, { noShadow: true }); f.rotation.x = Math.PI; }
+  for (let i = 0; i < 14; i++) { const x = -3.2 + i * 0.49, y = 3.75 - Math.sin(i / 13 * Math.PI) * 0.4; const f = mesh(new THREE.ConeGeometry(0.16, 0.34, 3), pcol[i % 5], scene, x, y, -5.3, { noShadow: true }); f.rotation.x = Math.PI; }
   const TR = 3.5;
   const members = [
     { n: 'fran1212', a: Math.PI, hat: true, act: 'torch' }, { n: '4XM', a: 2.55, crown: true, act: 'jump' },
@@ -2973,7 +2973,7 @@ buildWorld = 'ark';
       }
     });
     flame.scale.set(1, 1 + Math.sin(t * 14) * 0.2, 1);
-    banner.position.y = 3.5 + Math.sin(t * 1.2) * 0.04;
+    banner.position.y = 4.6 + Math.sin(t * 1.2) * 0.04;
   });
   const sparks = emitter({ n: 16, color: 0xfff0a0, size: 0.2, life: 0.35, gravity: 4,
     origin: () => V((a0.x + a1.x) / 2, 2.6, (a0.z + a1.z) / 2), vel: () => V(rr(-2, 2), rr(0.5, 2.5), rr(-2, 2)) });
@@ -3021,7 +3021,7 @@ buildWorld = 'ark';
   addInteract(FX, FZ, 3.0, 'Calentarse en la fogata', () => say('Base NAMELESS', pick(CONFIG.ark.base)), null);
 
   // ---- Dinosaurios ----
-  const rex = makeTheropod({ c1: 0x6f8f4a, c2: 0x55733a, belly: 0xd9c79a, saddle: true, s: 1.05 });
+  const rex = makeTheropod({ c1: 0x8c7b55, c2: 0x6a5c3e, belly: 0xe2d2a8, saddle: true, s: 1.05 });
   rex.position.set(9, 0, -6.5); rex.rotation.y = -0.9; scene.add(rex); solid(9, -6.5, 2.0); solid(10.4, -5.4, 1.0);
   const rt = nameTag('T-rex', '[NAMELESS]', 1, '#7fe8ff'); rt.position.set(0, 5.4, 0.6); rt.scale.set(2.4, 0.82, 1); rex.add(rt);
   const raptor = makeTheropod({ c1: 0xc0763a, c2: 0x8a4e24, belly: 0xf0d8b0, stripes: 0x6a3a1a, crest: 0x3fa0d8, sickle: true, s: 0.42 });
@@ -3060,23 +3060,23 @@ buildWorld = 'ark';
   });
   addInteract(0, 3.6, 2.6, 'Mirar al dodo', () => say('Dodo', pick(CONFIG.ark.dodo)), null);
   // dragón de hielo
-  const iw = makeIceWolf(); iw.position.set(-14, 0, 8); iw.rotation.y = 2.3; scene.add(iw); solid(-14, 8, 1.6);
+  const iw = makeIceWolf(); iw.scale.setScalar(1.4); iw.position.set(-14, 0, 8); iw.rotation.y = 2.3; scene.add(iw); solid(-14, 8, 1.6);
   const iwt = nameTag('Dragón de hielo', '[NAMELESS]', 1, '#7fe8ff'); iwt.position.set(0, 3.3, 0); iw.add(iwt);
   emitter({ n: 30, color: 0xe6faff, size: 0.2, life: 1.8, origin: () => V(-14 + rr(-1.2, 1.2), rr(0.3, 2.4), 8 + rr(-1.2, 1.2)), vel: () => V(rr(-0.1, 0.1), rr(0.2, 0.5), rr(-0.1, 0.1)) });
   // wyvern eléctrico flotando
-  const wy = makeStormWyvern(); scene.add(wy); const WP = { x: 17, z: 8 };
+  const wy = makeStormWyvern(); wy.scale.setScalar(1.35); scene.add(wy); const WP = { x: 15, z: 5 };
   const wyt = nameTag('Wyvern eléctrico', '[NAMELESS]', 1, '#7fe8ff'); wyt.position.set(0, 2.0, 0); wy.add(wyt);
   const wyW = V(0, 0, 0);
   emitter({ n: 30, color: 0xfff27a, size: 0.25, life: 0.3, origin: () => { wy.getWorldPosition(wyW); return wyW.clone().add(V(rr(-1.5, 1.5), rr(-0.6, 0.8), rr(-1.5, 1.5))); }, vel: () => V(rr(-3, 3), rr(-3, 3), rr(-3, 3)) });
   // planeadora y pantera sombría
-  const gl = makeGlider(); gl.position.set(-9, 0, 15); gl.rotation.y = 2.6; scene.add(gl); solid(-9, 15, 1.4);
+  const gl = makeGlider(); gl.scale.setScalar(1.2); gl.position.set(-9, 0, 15); gl.rotation.y = 2.6; scene.add(gl); solid(-9, 15, 1.4);
   const glt = nameTag('Planeadora', '[NAMELESS]', 1, '#7fe8ff'); glt.position.set(0, 2.6, 0); gl.add(glt);
-  const sc = makeShadowCat(); sc.position.set(16, 0, -14); sc.rotation.y = -0.8; scene.add(sc); solid(16, -14, 1.4);
+  const sc = makeShadowCat(); sc.scale.setScalar(1.3); sc.position.set(16, 0, -14); sc.rotation.y = -0.8; scene.add(sc); solid(16, -14, 1.4);
   const sct = nameTag('Pantera sombría', '[NAMELESS]', 1, '#7fe8ff'); sct.position.set(0, 3.0, 0); sc.add(sct);
   emitter({ n: 16, color: 0x6ff0ff, size: 0.22, life: 1.4, origin: () => V(16 + rr(-0.8, 0.8), rr(1.2, 2.4), -14 + rr(-0.8, 0.8)), vel: () => V(0, rr(0.2, 0.5), 0) });
   anims.push(t => {
     const iu = iw.userData; iu.head.rotation.y = Math.sin(t * 0.6) * 0.4; iu.wings.forEach((w, i) => w.rotation.z = (i ? -1 : 1) * (0.15 + Math.sin(t * 1.5) * 0.12)); iu.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 1.6 - i * 0.5) * 0.15); iu.b.position.y = Math.sin(t * 1.3) * 0.03;
-    const wu = wy.userData; wy.position.set(WP.x + Math.sin(t * 0.4) * 1.5, 4.5 + Math.sin(t * 1.6) * 0.5, WP.z + Math.cos(t * 0.3) * 1.2); wy.rotation.y = -2.4 + Math.sin(t * 0.4) * 0.3;
+    const wu = wy.userData; wy.position.set(WP.x + Math.sin(t * 0.4) * 1.5, 3.6 + Math.sin(t * 1.6) * 0.5, WP.z + Math.cos(t * 0.3) * 1.2); wy.rotation.y = -2.4 + Math.sin(t * 0.4) * 0.3;
     wu.wings.forEach((w, i) => w.rotation.z = (i ? -1 : 1) * Math.sin(t * 4) * 0.5); wu.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 2 - i * 0.5) * 0.15); wu.head.rotation.x = Math.sin(t * 0.9) * 0.1;
     const gu = gl.userData; gu.b.scale.y = 1 + Math.sin(t * 1.6) * 0.03; gu.head.rotation.y = Math.sin(t * 0.7) * 0.4; const fk = Math.max(0, Math.sin(t * 0.5)) * 0.35; gu.flaps.forEach((f, i) => f.rotation.y = (i ? -1 : 1) * (0.15 + fk)); gu.tail.rotation.y = Math.sin(t * 1.2) * 0.3;
     const su = sc.userData; su.head.rotation.y = Math.sin(t * 0.5) * 0.35; su.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 1.3 - i * 0.4) * 0.2); su.b.position.y = Math.sin(t * 1.4) * 0.03;
