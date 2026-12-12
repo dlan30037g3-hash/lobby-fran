@@ -1617,8 +1617,8 @@ function makeStormWyvern() {
   const blade = shapeMesh(bl, Y, 0.04); blade.position.set(0, 0, -0.85); blade.rotation.x = -Math.PI / 2; tail[2].add(blade);
   d.userData = { b, head, wings, tail }; return d;
 }
-function makeGlider() {
-  const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
+function makeGlider(o) {
+  const d = new THREE.Group(), b = new THREE.Group(); d.add(b); d.userData = {};
   const M = smat(0x8f7ad0, { shin: 8 }), M2 = smat(0x6f5ab0), CR = smat(0xf2e6d8), FL = smat(0x5fc8c0, { side: THREE.DoubleSide, op: 0.92, shin: 20 });
   const legs = quadBody(b, { M, MB: CR, M2, h: 0.95, r: 0.68, len: 1.9 });
   const flaps = [-1, 1].map(s => {
@@ -1639,7 +1639,16 @@ function makeGlider() {
   const tail = new THREE.Group(); tail.position.set(0, 1.05, -0.95); b.add(tail);
   tube(bz([0, 0, 0], [0, 0.35, -0.4], [0, 0.75, -0.6], [0, 1.0, -0.4], 10), [0.25, 0.38, 0.36, 0.1], M, tail, {}, true);
   blob(0.3, CR, tail, 0, 0.95, -0.42, 0.9, 0.7, 0.9);
-  d.userData = { b, head, flaps, tail, legs }; return d;
+  const FUR = smat(0x7a66bc, { shin: 4 });
+  for (let i = 0; i < 9; i++) { const z = 0.7 - i * 0.18; tube(bz([0, 1.55, z], [0.05, 1.75, z - 0.05], [0.02, 1.85, z - 0.15], [0, 1.9, z - 0.25], 5), [0.07, 0.05, 0.004], FUR, b, { radial: 6 }); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; tube(bz([0, 0.95, -0.42], [Math.cos(a) * 0.18, 1.0 + Math.sin(a) * 0.12, -0.5], [Math.cos(a) * 0.28, 1.0 + Math.sin(a) * 0.2, -0.45], [Math.cos(a) * 0.32, 1.0 + Math.sin(a) * 0.24, -0.35], 5), [0.06, 0.045, 0.004], CR, tail, { radial: 6 }); }
+  flaps.forEach((fg, i) => { const s = i ? 1 : -1; tube(bz([0, 0, -0.75], [s * 0.5, 0, -0.75], [s * 0.9, 0, -0.55], [s * 1.0, 0, 0], 10), [0.05, 0.06, 0.04], FUR, fg, { radial: 8 }); });
+  legs.forEach(lg => { for (let k = -1; k <= 1; k++) blob(0.05, M2, lg, k * 0.08, -0.9, 0.3, 1, 0.7, 1.3); });
+  if (!o || !o.baby) {
+    const baby = makeGlider({ baby: true }); baby.scale.setScalar(0.32); baby.position.set(1.35, 0, 0.6); baby.rotation.y = -0.6; d.add(baby);
+    d.userData.baby = baby;
+  }
+  Object.assign(d.userData, { b, head, flaps, tail, legs }); return d;
 }
 function makeShadowCat() {
   const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
@@ -1660,8 +1669,12 @@ function makeShadowCat() {
   }
   for (let i = 0; i < 5; i++) tube(bz([0, 1.75, 0.6 - i * 0.35], [0, 1.95, 0.55 - i * 0.35], [0, 2.05, 0.4 - i * 0.35], [0, 2.1, 0.25 - i * 0.35], 6), [0.06, 0.04, 0.004], GL, b, { radial: 8 });
   const tail = chainTail(b, [0, 1.35, -1.05], 4, 0.16, M, 0.18);
-  blob(0.15, GL, tail[3], 0, 0.18, -0.9, 1, 1, 1.6);
-  d.userData = { b, head, tail, legs }; return d;
+  const PULSE = new THREE.MeshPhongMaterial({ color: 0x6ff0ff, emissive: 0x1aa8c8, shininess: 80 });
+  blob(0.15, PULSE, tail[3], 0, 0.18, -0.9, 1, 1, 1.6);
+  [-1, 1].forEach(s => { blob(0.3, M, b, s * 0.38, 1.45, 0.75, 0.7, 1.0, 1.1); blob(0.34, M, b, s * 0.36, 1.4, -0.7, 0.75, 1.05, 1.2); });
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 1.6 - Math.PI * 0.8, x = Math.sin(a) * 0.42, yy = Math.cos(a) * 0.34 + 0.02; tube(bz([x, yy, -0.28], [x * 1.3, yy * 1.3 + 0.05, -0.5], [x * 1.5, yy * 1.5 + 0.08, -0.75], [x * 1.55, yy * 1.55 + 0.1, -1.05], 8), [0.08, 0.06, 0.035, 0.004], PULSE, head, { radial: 8 }); }
+  [-1, 1].forEach(s => { for (let i = 0; i < 5; i++) blob(0.05, PULSE, b, s * 0.5, 1.55, 0.5 - i * 0.3, 0.6, 0.6, 1); });
+  d.userData = { b, head, tail, legs, pulse: PULSE }; return d;
 }
 /* Miembro de la tribu con armadura de placas (acero pulido) */
 function makeTribe(o) {
@@ -3271,8 +3284,8 @@ buildWorld = 'ark';
     const iu = iw.userData; iu.head.rotation.y = Math.sin(t * 0.6) * 0.4; iu.wings.forEach((w, i) => w.rotation.z = (i ? -1 : 1) * (0.15 + Math.sin(t * 1.5) * 0.12)); iu.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 1.6 - i * 0.5) * 0.15); iu.b.position.y = Math.sin(t * 1.3) * 0.03;
     const wu = wy.userData; wy.position.set(WP.x + Math.sin(t * 0.4) * 1.5, 3.6 + Math.sin(t * 1.6) * 0.5, WP.z + Math.cos(t * 0.3) * 1.2); wy.rotation.y = -2.4 + Math.sin(t * 0.4) * 0.3;
     wu.wings.forEach((w, i) => w.rotation.z = (i ? -1 : 1) * Math.sin(t * 4) * 0.5); wu.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 2 - i * 0.5) * 0.15); wu.head.rotation.x = Math.sin(t * 0.9) * 0.1;
-    const gu = gl.userData; gu.b.scale.y = 1 + Math.sin(t * 1.6) * 0.03; gu.head.rotation.y = Math.sin(t * 0.7) * 0.4; const fk = Math.max(0, Math.sin(t * 0.5)) * 0.35; gu.flaps.forEach((f, i) => f.rotation.z = (i ? -1 : 1) * (0.05 + fk)); gu.tail.rotation.y = Math.sin(t * 1.2) * 0.3;
-    const su = sc.userData; su.head.rotation.y = Math.sin(t * 0.5) * 0.35; su.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 1.3 - i * 0.4) * 0.2); su.b.position.y = Math.sin(t * 1.4) * 0.03;
+    const gu = gl.userData; gu.b.scale.y = 1 + Math.sin(t * 1.6) * 0.03; gu.head.rotation.y = Math.sin(t * 0.7) * 0.4; const fk = Math.max(0, Math.sin(t * 0.5)) * 0.35; gu.flaps.forEach((f, i) => f.rotation.z = (i ? -1 : 1) * (0.05 + fk)); gu.tail.rotation.y = Math.sin(t * 1.2) * 0.3; if (gu.baby) { gu.baby.userData.b.scale.y = 1 + Math.sin(t * 2.4) * 0.04; gu.baby.userData.head.rotation.x = 0.3 + Math.sin(t * 0.8) * 0.1; }
+    const su = sc.userData; su.pulse.emissiveIntensity = 0.7 + Math.sin(t * 2.5) * 0.5; su.head.rotation.y = Math.sin(t * 0.5) * 0.35; su.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 1.3 - i * 0.4) * 0.2); su.b.position.y = Math.sin(t * 1.4) * 0.03;
   });
   addInteract(9, -3.5, 4.2, 'Mirar al T-rex', () => say('T-rex', pick(CONFIG.ark.trex)), null);
   addInteract(-14, 8, 3.6, 'Mirar al dragón de hielo', () => say('Dragón de hielo', pick(CONFIG.ark.dinos)), null);
@@ -3301,53 +3314,51 @@ buildWorld = 'ark';
   emitter({ n: 30, color: 0xffffff, size: 0.6, life: 1.2, normal: true, opacity: 0.5, origin: () => V(pp.x + rr(-0.7, 0.7), 0.3, pp.z + rr(-0.7, 0.7)), vel: () => V(rr(-0.4, 0.4), rr(0.4, 1.1), rr(-0.4, 0.4)) });
   solid(WX, WZ, 3.8); solid(pp.x, pp.z, 2.2);
 
-  // ---- Obelisco de cristal con los titanes en su data ----
-  const tw = new THREE.Group(); tw.position.set(0, 10, -64); tw.scale.setScalar(1.3); scene.add(tw);
-  const ROCK = smat(0x8a8494, { shin: 6 }), ROCK2 = smat(0x6e6878), MOSS = smat(0x6fae62, { shin: 4 });
-  const CRY = smat(0xc4a8ff, { shin: 140, spec: 0xffffff, em: 0x4a2a9a, op: 0.88 }), CORE = smat(0x9ff4ff, { em: 0x2ab8d8, shin: 60 });
-  const RUNE = smat(0x7ff0ff, { em: 0x3ad8f0 }), METAL = smat(0xd8c08a, { shin: 120, spec: 0xffffff, em: 0x2a1a00 });
-  // base de roca flotante con perfil curvo
-  const prof = new THREE.CubicBezierCurve(new THREE.Vector2(0.2, -13), new THREE.Vector2(3.5, -9), new THREE.Vector2(9, -2.5), new THREE.Vector2(8.5, 0)).getPoints(24);
-  prof.push(new THREE.Vector2(7.8, 0.6), new THREE.Vector2(0, 0.7));
-  const base = sm(new THREE.LatheGeometry(prof, 28), ROCK, tw, 0, 0, 0, true);
-  [-1.5, -4.0, -7.0].forEach((y, i) => { const r = sm(new THREE.TorusGeometry(8.3 - i * 2.4 + (i === 0 ? 0 : 0.3), 0.35, 8, 40), ROCK2, tw, 0, y, 0); r.rotation.x = Math.PI / 2; r.scale.set(1, 1, 0.7); });
-  const moss = sm(new THREE.CylinderGeometry(7.9, 7.9, 0.25, 32), MOSS, tw, 0, 0.72, 0); 
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; blob(rr(0.8, 1.4), ROCK, tw, Math.cos(a) * 7.2, 0.9, Math.sin(a) * 7.2, 1.1, 0.8, 1); }
-  // pedestal de tres niveles
-  [[5.2, 0.6, 1.1], [4.0, 0.6, 1.7], [3.0, 0.6, 2.3]].forEach(([r, h, y]) => sm(new THREE.CylinderGeometry(r, r * 1.05, h, 8), smat(0xd8d2c4, { shin: 20 }), tw, 0, y, 0, true));
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; sm(new THREE.BoxGeometry(0.5, 0.08, 0.05), RUNE, tw, Math.cos(a) * 5.25, 1.1, Math.sin(a) * 5.25).rotation.y = -a + Math.PI / 2; }
-  // aguja de cristal: perfil de Bézier girado
-  const sp = new THREE.CubicBezierCurve(new THREE.Vector2(2.2, 0), new THREE.Vector2(3.6, 6), new THREE.Vector2(1.6, 14), new THREE.Vector2(0.02, 24)).getPoints(40);
-  const spire = sm(new THREE.LatheGeometry(sp, 6), CRY, tw, 0, 2.6, 0, true);
-  const core = sm(new THREE.LatheGeometry(new THREE.CubicBezierCurve(new THREE.Vector2(0.9, 0), new THREE.Vector2(1.6, 6), new THREE.Vector2(0.7, 13), new THREE.Vector2(0.01, 21)).getPoints(30), 12), CORE, tw, 0, 3.2, 0);
-  const bands = [4, 8, 12, 16, 19.5].map((y, i) => { const r = [3.0, 2.95, 2.35, 1.55, 0.95][i]; const bd = sm(new THREE.TorusGeometry(r, 0.09, 8, 48), RUNE, tw, 0, 2.6 + y, 0); bd.rotation.x = Math.PI / 2; return bd; });
-  // aros dorados con nodos
-  const tRings = [0, 1].map(i => { const rg = new THREE.Group(); rg.position.y = 12; tw.add(rg);
-    sm(new THREE.TorusGeometry(6.5 + i * 2.2, 0.16, 10, 80), METAL, rg, 0, 0, 0);
-    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; blob(0.32, RUNE, rg, Math.cos(a) * (6.5 + i * 2.2), Math.sin(a) * (6.5 + i * 2.2), 0); }
-    return rg; });
-  const shards = [];
-  for (let i = 0; i < 10; i++) { const c = sm(new THREE.OctahedronGeometry(rr(0.4, 0.8)), CRY, tw, 0, 0, 0); c.scale.y = 2.2; shards.push({ c, a: rnd() * TAU, r: rr(4.5, 7), y: rr(4, 20), sp: rr(0.2, 0.5) }); }
-  mesh(new THREE.CylinderGeometry(1.4, 1.4, 90, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7ff0ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), tw, 0, 70, 0, { noShadow: true });
-  const tGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xb08aff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); tGlow.scale.set(22, 22, 1); tGlow.position.y = 14; tw.add(tGlow);
-  const titans = [0, 1, 2].map(k => {
-    const cub = new THREE.Group(); tw.add(cub);
-    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(6, 7.6, 6)), new THREE.LineBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: 0.85 }));
-    frame.position.y = 3.6; cub.add(frame);
-    const fill = new THREE.Mesh(new THREE.BoxGeometry(6, 7.6, 6), smat(0x5fd8ff, { add: true, op: 0.07 })); fill.position.y = 3.6; cub.add(fill);
-    cub.add(titanHolo(k)); return cub;
-  });
-  const data = arkPanel(['DATA DE LA TRIBU ENEMIGA', '3 titanes (son nuestros)'], 20, 5.2, { border: '#ff6a6a', title: '#ff9a9a' });
-  data.position.set(0, 31, 6); tw.add(data);
-  anims.push((t, dt) => {
-    spire.rotation.y = t * 0.15; core.rotation.y = -t * 0.3; tw.position.y = 10 + Math.sin(t * 0.4) * 0.8;
-    bands.forEach((b, i) => b.scale.setScalar(1 + Math.sin(t * 2 - i * 0.7) * 0.03));
-    tRings.forEach((r, i) => r.rotation.set(Math.PI / 2 + Math.sin(t * 0.3 + i) * 0.35, Math.sin(t * 0.2 + i) * 0.3, t * (i ? -0.25 : 0.2)));
-    shards.forEach(s => { s.a += dt * s.sp; s.c.position.set(Math.cos(s.a) * s.r, s.y + Math.sin(t + s.r) * 0.5, Math.sin(s.a) * s.r); s.c.rotation.y = s.a * 2; });
-    titans.forEach((c, i) => { const a = t * 0.12 + i / 3 * TAU; c.position.set(Math.cos(a) * 14, 6 + Math.sin(t * 0.8 + i) * 1.5, Math.sin(a) * 14); c.rotation.y = -a; });
-    tGlow.material.opacity = 0.4 + Math.sin(t * 1.5) * 0.1;
-  });
-  addInteract(0, -27, 5, 'Mirar el obelisco', () => say('La data enemiga', pick(CONFIG.ark.titanes)), null);
+  // ---- Tres torres de cristal (roja, verde y azul) ----
+  function crystalTower(x, y, z, c, em, beamC) {
+    const tw = new THREE.Group(); tw.position.set(x, y, z); tw.rotation.y = Math.atan2(-x, -z); scene.add(tw);
+    const ROCK = smat(0x8a8494, { shin: 6 }), ROCK2 = smat(0x6e6878), MOSS = smat(0x6fae62, { shin: 4 });
+    const CRY = smat(c, { shin: 140, spec: 0xffffff, em, op: 0.9 }), CORE = smat(beamC, { em: beamC, shin: 60 });
+    const METAL = smat(0xb8bcc6, { shin: 120, spec: 0xffffff }), DARK = smat(0x3a3d48, { shin: 60, spec: 0x777777 });
+    const prof = new THREE.CubicBezierCurve(new THREE.Vector2(0.2, -11), new THREE.Vector2(2.5, -8), new THREE.Vector2(6.5, -2.2), new THREE.Vector2(6.2, 0)).getPoints(22);
+    prof.push(new THREE.Vector2(5.6, 0.5), new THREE.Vector2(0, 0.6));
+    sm(new THREE.LatheGeometry(prof, 24), ROCK, tw, 0, 0, 0, true);
+    [-1.4, -4.0].forEach((yy, i) => { const r = sm(new THREE.TorusGeometry(6.0 - i * 2.2, 0.3, 8, 36), ROCK2, tw, 0, yy, 0); r.rotation.x = Math.PI / 2; r.scale.z = 0.7; });
+    sm(new THREE.CylinderGeometry(5.7, 5.7, 0.22, 28), MOSS, tw, 0, 0.62, 0);
+    [[3.6, 0.6, 1.0], [2.7, 0.6, 1.6]].forEach(([r, h, yy]) => sm(new THREE.CylinderGeometry(r, r * 1.05, h, 8), smat(0xd8d2c4, { shin: 20 }), tw, 0, yy, 0, true));
+    // casco metálico alargado alrededor del cristal (perfil de Bézier)
+    const hull = new THREE.CubicBezierCurve(new THREE.Vector2(2.0, 0), new THREE.Vector2(2.6, 10), new THREE.Vector2(1.9, 26), new THREE.Vector2(0.9, 38)).getPoints(40);
+    [0, 1, 2, 3].forEach(k => {
+      const g = new THREE.LatheGeometry(hull, 6, k * Math.PI / 2 + 0.25, Math.PI / 2 - 0.5);
+      const m = new THREE.Mesh(g, smat(0x9aa0ad, { shin: 100, spec: 0xcccccc, side: THREE.DoubleSide })); m.position.y = 1.9; m.castShadow = true; tw.add(m);
+    });
+    const spire = sm(new THREE.LatheGeometry(new THREE.CubicBezierCurve(new THREE.Vector2(1.5, 0), new THREE.Vector2(2.0, 12), new THREE.Vector2(1.2, 30), new THREE.Vector2(0.02, 46)).getPoints(48), 8), CRY, tw, 0, 1.9, 0, true);
+    const core = sm(new THREE.CylinderGeometry(0.35, 0.6, 40, 10), CORE, tw, 0, 21, 0);
+    const bands = [5, 11, 17, 23, 29, 35].map((yy, i) => { const r = [2.75, 2.7, 2.5, 2.25, 1.95, 1.55][i]; const bd = sm(new THREE.TorusGeometry(r, 0.12, 8, 40), METAL, tw, 0, 1.9 + yy, 0); bd.rotation.x = Math.PI / 2; return bd; });
+    [8, 20, 32].forEach(yy => { for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; const p = sm(new THREE.BoxGeometry(0.5, 2.2, 0.12), DARK, tw, Math.cos(a) * 2.45, 1.9 + yy, Math.sin(a) * 2.45); p.rotation.y = -a + Math.PI / 2; } });
+    const tip = sm(new THREE.OctahedronGeometry(0.9), CORE, tw, 0, 50, 0); tip.scale.y = 2.4;
+    const ring = new THREE.Group(); ring.position.y = 16; tw.add(ring);
+    sm(new THREE.TorusGeometry(5.2, 0.14, 10, 72), METAL, ring, 0, 0, 0);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; blob(0.3, CORE, ring, Math.cos(a) * 5.2, Math.sin(a) * 5.2, 0); }
+    const shards = [];
+    for (let i = 0; i < 6; i++) { const cc = sm(new THREE.OctahedronGeometry(rr(0.35, 0.6)), CRY, tw, 0, 0, 0); cc.scale.y = 2.4; shards.push({ c: cc, a: rnd() * TAU, r: rr(3.4, 4.8), y: rr(4, 30), sp: rr(0.2, 0.45) }); }
+    mesh(new THREE.CylinderGeometry(1.2, 1.2, 140, 16, 1, true), new THREE.MeshBasicMaterial({ color: beamC, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), tw, 0, 120, 0, { noShadow: true });
+    mesh(new THREE.CylinderGeometry(0.35, 0.35, 140, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), tw, 0, 120, 0, { noShadow: true });
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: beamC, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })); glow.scale.set(16, 16, 1); glow.position.y = 22; tw.add(glow);
+    const ph = rnd() * TAU;
+    anims.push((t, dt) => {
+      tw.position.y = y + Math.sin(t * 0.35 + ph) * 0.9; core.rotation.y = t * 0.4;
+      bands.forEach((b, i) => b.scale.setScalar(1 + Math.sin(t * 2 - i * 0.6 + ph) * 0.03));
+      ring.rotation.set(Math.PI / 2 + Math.sin(t * 0.3 + ph) * 0.3, 0, t * 0.25);
+      shards.forEach(s => { s.a += dt * s.sp; s.c.position.set(Math.cos(s.a) * s.r, s.y + Math.sin(t + s.r) * 0.5, Math.sin(s.a) * s.r); s.c.rotation.y = s.a * 2; });
+      glow.material.opacity = 0.38 + Math.sin(t * 1.5 + ph) * 0.1;
+    });
+    return tw;
+  }
+  crystalTower(-58, 6, -42, 0xff8a96, 0x8a1020, 0xff4a5a);
+  crystalTower(0, 9, -70, 0x9affb8, 0x157a3a, 0x4aff8a);
+  crystalTower(58, 6, -42, 0x9ac8ff, 0x16408a, 0x4aa8ff);
+  addInteract(0, -27, 5, 'Mirar las torres', () => say('Las tres torres', pick(CONFIG.ark.titanes)), null);
 })();
 buildWorld = 'main';
 const arkObjs = scene.children.filter(o => !mainObjs.includes(o) && !sharedObjs.has(o));

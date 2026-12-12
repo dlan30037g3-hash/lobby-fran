@@ -94,7 +94,7 @@ const CONFIG = {
     meli: ["Me cagearon un ratito nomás... ¿alguien tiene la llave?",
            "La tribu enemiga me secuestró justo antes de la raid. Mala suerte, ¿no?",
            "Sigo aquí. Feliz cumple igual, Fran."],
-    titanes: ["Ahí están los titanes que tanto nos costó domesticar, guardados en la data de la otra tribu.",
+    titanes: ["Tres torres de cristal: roja, verde y azul. Ahí guardó la otra tribu los titanes que tanto nos costó domesticar.",
               "Nos preparamos semanas para la raid... y se quedaron con Meli. Raid cancelada."],
     trex: ["Se llama T-rex. Muy original, lo sabemos.", "Montura de hierro, dientes de sobra. El mejor tame de la tribu."],
     dinos: ["Tame de la tribu NAMELESS. Lo cuidamos más que a Meli.", "Costó días domesticarlo. Valió la pena."],
