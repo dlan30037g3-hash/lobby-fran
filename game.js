@@ -1341,6 +1341,119 @@ function ironSword() {
   box(0.22, 0.04, 0.06, 0x6a717b, s, 0, 0.12, 0); box(0.05, 0.18, 0.05, 0x5a3f2a, s, 0, 0.02, 0);
   return s;
 }
+/* ---------- Vóxeles: las criaturas se dibujan como esculturas de cubitos ---------- */
+let VOXMODE = false;
+function voxBuild(fn) { VOXMODE = true; try { return fn(); } finally { VOXMODE = false; } }
+const voxMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+const voxGlow = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const voxGeo = {};
+function voxPrim(e, vs) {
+  const g = e.vp.geo, P = g.parameters || {}, m = e.vp.mat;
+  let test, bb;
+  const half = vs * 0.55;
+  switch (g.type) {
+    case 'SphereGeometry': { const r = Math.max(P.radius, half); test = (x, y, z) => x * x + y * y + z * z <= r * r; bb = [-r, -r, -r, r, r, r]; break; }
+    case 'OctahedronGeometry': { const r = Math.max(P.radius, half); test = (x, y, z) => Math.abs(x) + Math.abs(y) + Math.abs(z) <= r; bb = [-r, -r, -r, r, r, r]; break; }
+    case 'ConeGeometry': { const r = Math.max(P.radius, half), h = P.height; test = (x, y, z) => y >= -h / 2 && y <= h / 2 && Math.hypot(x, z) <= Math.max(r * (h / 2 - y) / h, y < h / 2 - vs ? half * 0.7 : 0); bb = [-r, -h / 2, -r, r, h / 2, r]; break; }
+    case 'CylinderGeometry': { const rt = Math.max(P.radiusTop, half), rb = Math.max(P.radiusBottom, half), h = P.height, R = Math.max(rt, rb); test = (x, y, z) => Math.abs(y) <= h / 2 && Math.hypot(x, z) <= rb + (rt - rb) * (y / h + 0.5); bb = [-R, -h / 2, -R, R, h / 2, R]; break; }
+    case 'BoxGeometry': { const w = P.width / 2, h = P.height / 2, d = Math.max(P.depth / 2, half); test = (x, y, z) => Math.abs(x) <= w && Math.abs(y) <= h && Math.abs(z) <= d; bb = [-w, -h, -d, w, h, d]; break; }
+    case 'TorusGeometry': { const R = P.radius, t = Math.max(P.tube, half), arc = P.arc || TAU; test = (x, y, z) => { const q = Math.hypot(x, y) - R; if (q * q + z * z > t * t) return false; if (arc < TAU - 0.01) { let a = Math.atan2(y, x); if (a < 0) a += TAU; return a <= arc; } return true; }; bb = [-R - t, -R - t, -t, R + t, R + t, t]; break; }
+    case 'Tube': {
+      const pts = P.pts, n = pts.length, rad = P.radii, k = rad.length - 1;
+      const rAt = t => { const f = t * k, i = Math.min(k - 1, Math.floor(f)), u = f - i, s = u * u * (3 - 2 * u); return rad[i] + (rad[i + 1] - rad[i]) * s; };
+      const maxR = Math.max(...rad), thin = maxR < vs * 0.6;
+      const rr0 = pts.map((p, i) => { const r = rAt(n > 1 ? i / (n - 1) : 0); return thin ? Math.max(r, half * 0.9) : Math.max(r, i === 0 || i === n - 1 ? r : half * 0.5); });
+      const R = Math.max(...rr0);
+      let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+      pts.forEach(p => { for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], p[a] - R); mx[a] = Math.max(mx[a], p[a] + R); } });
+      bb = [...mn, ...mx];
+      test = (x, y, z) => {
+        for (let i = 0; i < n - 1; i++) {
+          const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = dx * dx + dy * dy + dz * dz;
+          let u = L > 0 ? ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / L : 0; u = u < 0 ? 0 : u > 1 ? 1 : u;
+          const r = rr0[i] + (rr0[i + 1] - rr0[i]) * u, px = a[0] + dx * u - x, py = a[1] + dy * u - y, pz = a[2] + dz * u - z;
+          if (px * px + py * py + pz * pz <= r * r) return true;
+        }
+        return false;
+      };
+      break;
+    }
+    case 'Sheet': {
+      const poly = P.poly, th = Math.max(P.depth, vs * 1.05) / 2;
+      let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9; poly.forEach(p => { mnx = Math.min(mnx, p.x); mny = Math.min(mny, p.y); mxx = Math.max(mxx, p.x); mxy = Math.max(mxy, p.y); });
+      test = (x, y, z) => { if (Math.abs(z) > th) return false; let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+      bb = [mnx, mny, -th, mxx, mxy, th]; break;
+    }
+    default: return null;
+  }
+  const col = m.color ? m.color.clone() : new THREE.Color(0xffffff);
+  const glow = !!(m.isMeshBasicMaterial || (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.25));
+  // caja en el espacio del grupo
+  const M = e.M, c = V(0, 0, 0); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < 8; i++) { c.set(i & 1 ? bb[3] : bb[0], i & 2 ? bb[4] : bb[1], i & 4 ? bb[5] : bb[2]).applyMatrix4(M); mn = [Math.min(mn[0], c.x), Math.min(mn[1], c.y), Math.min(mn[2], c.z)]; mx = [Math.max(mx[0], c.x), Math.max(mx[1], c.y), Math.max(mx[2], c.z)]; }
+  return { test, inv: e.inv.elements, mn, mx, col, glow };
+}
+function voxelize(root, worldVs) {
+  root.updateMatrixWorld(true);
+  const anim = new Set([root]);
+  const collect = (ud, depth) => { if (depth > 3 || !ud) return; Object.values(ud).forEach(v => (Array.isArray(v) ? v : [v]).forEach(o => { if (o && o.isObject3D && !anim.has(o)) { anim.add(o); collect(o.userData, depth + 1); } })); };
+  collect(root.userData, 0);
+  const phs = []; root.traverse(o => { if (o.userData && o.userData.vp) phs.push(o); });
+  const byG = new Map();
+  phs.forEach(ph => {
+    let A = ph.parent; while (!anim.has(A)) A = A.parent;
+    const M = new THREE.Matrix4(); let o = ph;
+    while (o !== A) { o.updateMatrix(); M.premultiply(o.matrix); o = o.parent; }
+    if (!byG.has(A)) byG.set(A, []);
+    byG.get(A).push({ M, inv: M.clone().invert(), vp: ph.userData.vp });
+  });
+  phs.forEach(ph => ph.parent.remove(ph));
+  const ws = V(0, 0, 0), q = V(0, 0, 0);
+  byG.forEach((list, A) => {
+    A.getWorldScale(ws); const vs = worldVs / Math.abs(ws.x || 1);
+    const prims = list.map(e => voxPrim(e, vs)).filter(Boolean);
+    if (!prims.length) return;
+    let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+    prims.forEach(p => { for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], p.mn[a]); mx[a] = Math.max(mx[a], p.mx[a]); } });
+    mn = mn.map(v => v - vs); mx = mx.map(v => v + vs);
+    const nx = Math.ceil((mx[0] - mn[0]) / vs), ny = Math.ceil((mx[1] - mn[1]) / vs), nz = Math.ceil((mx[2] - mn[2]) / vs);
+    if (nx * ny * nz > 3e6) return;
+    const grid = new Int16Array(nx * ny * nz).fill(-1);
+    prims.forEach((p, pi) => {
+      const e = p.inv;
+      const i0 = Math.max(0, Math.floor((p.mn[0] - mn[0]) / vs)), i1 = Math.min(nx - 1, Math.ceil((p.mx[0] - mn[0]) / vs));
+      const j0 = Math.max(0, Math.floor((p.mn[1] - mn[1]) / vs)), j1 = Math.min(ny - 1, Math.ceil((p.mx[1] - mn[1]) / vs));
+      const k0 = Math.max(0, Math.floor((p.mn[2] - mn[2]) / vs)), k1 = Math.min(nz - 1, Math.ceil((p.mx[2] - mn[2]) / vs));
+      for (let i = i0; i <= i1; i++) { const x = mn[0] + (i + 0.5) * vs;
+        for (let j = j0; j <= j1; j++) { const y = mn[1] + (j + 0.5) * vs;
+          for (let k = k0; k <= k1; k++) { const z = mn[2] + (k + 0.5) * vs;
+            const lx = e[0] * x + e[4] * y + e[8] * z + e[12], ly = e[1] * x + e[5] * y + e[9] * z + e[13], lz = e[2] * x + e[6] * y + e[10] * z + e[14];
+            if (p.test(lx, ly, lz)) grid[(i * ny + j) * nz + k] = pi;
+          } } }
+    });
+    const at = (i, j, k) => i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz ? -1 : grid[(i * ny + j) * nz + k];
+    const cells = [[], []];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+      const v = grid[(i * ny + j) * nz + k]; if (v < 0) continue;
+      if (at(i + 1, j, k) >= 0 && at(i - 1, j, k) >= 0 && at(i, j + 1, k) >= 0 && at(i, j - 1, k) >= 0 && at(i, j, k + 1) >= 0 && at(i, j, k - 1) >= 0) continue;
+      cells[prims[v].glow ? 1 : 0].push([i, j, k, v]);
+    }
+    const key = vs.toFixed(4); const bg = voxGeo[key] || (voxGeo[key] = new THREE.BoxGeometry(vs * 0.97, vs * 0.97, vs * 0.97));
+    const mtx = new THREE.Matrix4(), cc = new THREE.Color();
+    cells.forEach((list2, gi) => {
+      if (!list2.length) return;
+      const im = new THREE.InstancedMesh(bg, gi ? voxGlow : voxMat, list2.length);
+      list2.forEach(([i, j, k, v], n) => {
+        mtx.makeTranslation(mn[0] + (i + 0.5) * vs, mn[1] + (j + 0.5) * vs, mn[2] + (k + 0.5) * vs); im.setMatrixAt(n, mtx);
+        const h = ((i * 73856093) ^ (j * 19349663) ^ (k * 83492791)) >>> 0, f = 0.9 + (h % 1000) / 1000 * 0.16;
+        cc.copy(prims[v].col).multiplyScalar(f); im.setColorAt(n, cc);
+      });
+      im.castShadow = !gi; im.receiveShadow = true; im.frustumCulled = false; A.add(im);
+    });
+  });
+  return root;
+}
+
 /* ---------- Formas suaves: tubos sobre curvas de Bézier ---------- */
 const smCache = {};
 function smat(c, o) {
@@ -1354,6 +1467,7 @@ function smat(c, o) {
   smCache[k] = m; return m;
 }
 function sm(geo, m, parent, x, y, z, shadow) {
+  if (VOXMODE) { const ph = new THREE.Object3D(); ph.position.set(x || 0, y || 0, z || 0); ph.userData.vp = { geo, mat: m }; parent.add(ph); return ph; }
   const me = new THREE.Mesh(geo, m); me.position.set(x || 0, y || 0, z || 0);
   me.castShadow = !!shadow; me.receiveShadow = !!shadow; parent.add(me); return me;
 }
@@ -1390,10 +1504,11 @@ function taperTube(pts, radii, o) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
   return g;
 }
-const tube = (pts, radii, m, parent, o, shadow) => sm(taperTube(pts, radii, o), m, parent, 0, 0, 0, shadow);
+const tube = (pts, radii, m, parent, o, shadow) => VOXMODE ? sm({ type: 'Tube', parameters: { pts, radii } }, m, parent, 0, 0, 0) : sm(taperTube(pts, radii, o), m, parent, 0, 0, 0, shadow);
 /* Lámina con bordes de Bézier (alas, membranas) */
 function shapeMesh(shape, m, depth) {
   const d = depth || 0.03;
+  if (VOXMODE) { const ph = new THREE.Object3D(); ph.userData.vp = { geo: { type: 'Sheet', parameters: { poly: shape.getPoints(16), depth: d * 2 } }, mat: m }; return ph; }
   const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: true, bevelThickness: d * 0.5, bevelSize: d * 0.5, bevelSegments: 2, curveSegments: 32 });
   g.translate(0, 0, -d / 2); g.computeVertexNormals();
   const me = new THREE.Mesh(g, m); me.castShadow = true; return me;
@@ -1652,29 +1767,52 @@ function makeGlider(o) {
 }
 function makeShadowCat() {
   const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
-  const M = smat(0x232842, { shin: 40, spec: 0x445077 }), M2 = smat(0x171a2e), GL = smat(0x6ff0ff, { em: 0x1aa8c8, shin: 80 });
-  const legs = quadBody(b, { M, MB: smat(0x2e3456), M2, h: 1.2, r: 0.55, len: 2.0, claw: GL });
-  const head = new THREE.Group(); head.position.set(0, 1.75, 1.2); b.add(head);
-  tube(bz([0, -0.45, -0.4], [0, -0.25, -0.25], [0, -0.1, -0.1], [0, 0, 0], 8), [0.36, 0.3, 0.27], M, head);
-  blob(0.33, M, head, 0, 0.02, 0.05, 1, 0.85, 1.0, true);
-  tube(bz([0, -0.05, 0.15], [0, -0.06, 0.3], [0, -0.1, 0.42], [0, -0.12, 0.48], 8), [0.2, 0.17, 0.12, 0.06], M, head, { sy: 0.75 });
+  const M = smat(0x4a2f6e, { shin: 30 }), M2 = smat(0x2a1a44), MB = smat(0x7a5aa0), GL = smat(0xd08aff, { em: 0x8a3ad0 }), GL2 = smat(0xff9af0, { em: 0xa03a90 }), EYE = smat(0xf0c0ff, { em: 0xb060e0 });
+  tube(bz([0, 1.45, 0.95], [0, 1.62, 0.35], [0, 1.58, -0.35], [0, 1.42, -0.95], 12), [0.4, 0.46, 0.4, 0.42], M, b, {}, true);
+  tube(bz([0, 1.2, 0.8], [0, 1.08, 0.3], [0, 1.12, -0.3], [0, 1.22, -0.75], 10), [0.3, 0.3, 0.26, 0.28], MB, b);
+  blob(0.42, M, b, 0, 1.4, 0.78, 0.85, 1.0, 0.95, true);
+  tube(bz([0, 1.55, 0.9], [0, 1.78, 1.12], [0, 1.92, 1.28], [0, 2.0, 1.42], 8), [0.34, 0.3, 0.27, 0.25], M, b, {}, true);
+  for (let i = 0; i < 6; i++) blob(0.05, GL, b, 0, 2.05 - i * 0.02, 0.55 - i * 0.28, 1, 0.6, 1.6);
+  [-1, 1].forEach(s => { for (let i = 0; i < 4; i++) blob(0.045, GL2, b, s * 0.44, 1.5 - i * 0.03, 0.45 - i * 0.32, 0.5, 0.6, 1); });
+  const head = new THREE.Group(); head.position.set(0, 2.05, 1.5); b.add(head);
+  blob(0.3, M, head, 0, 0.02, 0, 1.0, 0.85, 1.05, true);
+  tube(bz([0, -0.05, 0.12], [0, -0.06, 0.28], [0, -0.1, 0.4], [0, -0.12, 0.47], 8), [0.2, 0.17, 0.12, 0.07], M, head);
+  blob(0.05, smat(0x1a0f26), head, 0, -0.06, 0.5, 1.2, 0.8, 0.6);
+  tube(bz([0, -0.16, 0.1], [0, -0.22, 0.25], [0, -0.21, 0.35], [0, -0.18, 0.42], 6), [0.12, 0.1, 0.06], M2, head);
   [-1, 1].forEach(s => {
-    eyeBall(head, s * 0.15, 0.06, 0.27, 0.06, 0x6ff0ff, true, true).rotation.y = s * 0.6;
-    const ear = cone(0.1, 0.26, M, head, s * 0.2, 0.3, -0.04, 0, 0, s * -0.25); ear.scale.z = 0.5;
-    for (let k = 0; k < 3; k++) tube(bz([s * 0.18, -0.08, 0.38], [s * 0.35, -0.06 - k * 0.03, 0.4], [s * 0.5, -0.05 - k * 0.05, 0.38], [s * 0.6, -0.04 - k * 0.07, 0.34], 6), [0.006, 0.005, 0.002], smat(0xcfe8ff), head, { radial: 4 });
+    eyeBall(head, s * 0.14, 0.06, 0.25, 0.06, 0xf0c0ff, true, true).rotation.y = s * 0.6;
+    cone(0.1, 0.28, M, head, s * 0.18, 0.3, -0.06, -0.2, 0, s * -0.3).scale.z = 0.55;
+    cone(0.06, 0.18, GL2, head, s * 0.18, 0.31, -0.03, -0.2, 0, s * -0.3).scale.z = 0.3;
   });
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 1.7 - Math.PI * 0.85, x = Math.sin(a) * 0.32, y = Math.cos(a) * 0.26 + 0.05;
-    tube(bz([x, y, -0.15], [x * 1.4, y * 1.4 + 0.05, -0.35], [x * 1.7, y * 1.6 + 0.1, -0.6], [x * 1.8, y * 1.7 + 0.12, -0.85], 8), [0.07, 0.05, 0.03, 0.004], GL, head, { radial: 8 });
-  }
-  for (let i = 0; i < 5; i++) tube(bz([0, 1.75, 0.6 - i * 0.35], [0, 1.95, 0.55 - i * 0.35], [0, 2.05, 0.4 - i * 0.35], [0, 2.1, 0.25 - i * 0.35], 6), [0.06, 0.04, 0.004], GL, b, { radial: 8 });
-  const tail = chainTail(b, [0, 1.35, -1.05], 4, 0.16, M, 0.18);
-  const PULSE = new THREE.MeshPhongMaterial({ color: 0x6ff0ff, emissive: 0x1aa8c8, shininess: 80 });
-  blob(0.15, PULSE, tail[3], 0, 0.18, -0.9, 1, 1, 1.6);
-  [-1, 1].forEach(s => { blob(0.3, M, b, s * 0.38, 1.45, 0.75, 0.7, 1.0, 1.1); blob(0.34, M, b, s * 0.36, 1.4, -0.7, 0.75, 1.05, 1.2); });
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 1.6 - Math.PI * 0.8, x = Math.sin(a) * 0.42, yy = Math.cos(a) * 0.34 + 0.02; tube(bz([x, yy, -0.28], [x * 1.3, yy * 1.3 + 0.05, -0.5], [x * 1.5, yy * 1.5 + 0.08, -0.75], [x * 1.55, yy * 1.55 + 0.1, -1.05], 8), [0.08, 0.06, 0.035, 0.004], PULSE, head, { radial: 8 }); }
-  [-1, 1].forEach(s => { for (let i = 0; i < 5; i++) blob(0.05, PULSE, b, s * 0.5, 1.55, 0.5 - i * 0.3, 0.6, 0.6, 1); });
-  d.userData = { b, head, tail, legs, pulse: PULSE }; return d;
+  // melena: tres capas de púas curvas hacia atrás
+  [[0.34, 0.0, 9, GL], [0.4, -0.12, 9, M2], [0.46, -0.24, 8, GL]].forEach(([R, zo, n, mat], row) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / (n - 1) - 0.5) * Math.PI * 1.5 + (row % 2 ? 0.12 : 0), x = Math.sin(a) * R, y = Math.cos(a) * R * 0.85 + 0.08;
+      const L = 0.55 + row * 0.12;
+      tube(bz([x * 0.8, y * 0.8, zo - 0.05], [x * 1.1, y * 1.05 + 0.08, zo - 0.25], [x * 1.25, y * 1.0 + 0.06, zo - 0.25 - L * 0.6], [x * 1.3, y * 0.85, zo - 0.3 - L]), [0.075, 0.06, 0.035, 0.008], mat, head, { radial: 8 });
+    }
+  });
+  const legs = [];
+  [-1, 1].forEach(s => {
+    const f = new THREE.Group(); f.position.set(s * 0.3, 1.38, 0.78); b.add(f);
+    blob(0.2, M, f, 0, -0.1, 0, 0.9, 1.4, 1.0, true);
+    tube(bz([0, -0.15, 0], [0, -0.4, -0.08], [0, -0.55, -0.1], [0, -0.68, -0.06], 8), [0.15, 0.12, 0.1], M, f, {}, true);
+    tube(bz([0, -0.68, -0.06], [0, -0.85, 0.0], [0, -1.05, 0.04], [0, -1.24, 0.06], 8), [0.1, 0.09, 0.085], M2, f, {}, true);
+    blob(0.12, M2, f, 0, -1.3, 0.12, 1.0, 0.5, 1.35);
+    for (let k = -1; k <= 1; k++) claw(f, k * 0.06, -1.3, 0.26, 0.1, GL);
+    legs.push(f);
+    const h = new THREE.Group(); h.position.set(s * 0.3, 1.38, -0.8); b.add(h);
+    blob(0.28, M, h, 0, -0.08, 0.02, 0.85, 1.3, 1.25, true);
+    tube(bz([0, -0.15, 0.08], [0, -0.38, 0.0], [0, -0.55, -0.15], [0, -0.7, -0.26], 8), [0.17, 0.14, 0.11], M, h, {}, true);
+    tube(bz([0, -0.7, -0.26], [0, -0.9, -0.18], [0, -1.08, -0.06], [0, -1.24, 0.0], 8), [0.1, 0.09, 0.085], M2, h, {}, true);
+    blob(0.12, M2, h, 0, -1.3, 0.06, 1.0, 0.5, 1.35);
+    for (let k = -1; k <= 1; k++) claw(h, k * 0.06, -1.3, 0.2, 0.1, GL);
+    legs.push(h);
+  });
+  const tail = chainTail(b, [0, 1.45, -1.0], 4, 0.14, M, 0.16);
+  blob(0.14, GL, tail[3], 0, 0.16, -0.9, 1, 1, 1.6);
+  for (let i = 1; i < 4; i++) sm(new THREE.TorusGeometry(0.12 - i * 0.02, 0.025, 6, 16), GL2, tail[i], 0, 0.08, -0.4);
+  d.userData = { b, head, tail, legs, pulse: new THREE.MeshBasicMaterial() }; return d;
 }
 /* Miembro de la tribu con armadura de hierro */
 function makeTribe(o) {
@@ -3214,11 +3352,11 @@ buildWorld = 'ark';
   addInteract(FX, FZ, 3.0, 'Calentarse en la fogata', () => say('Base NAMELESS', pick(CONFIG.ark.base)), null);
 
   // ---- Dinosaurios ----
-  const rex = makeTheropod({ c1: 0x8c7b55, c2: 0x6a5c3e, belly: 0xe2d2a8, saddle: true, s: 1.05 });
-  rex.position.set(9, 0, -6.5); rex.rotation.y = -0.9; scene.add(rex); solid(9, -6.5, 2.0); solid(10.4, -5.4, 1.0);
+  const rex = voxBuild(() => makeTheropod({ c1: 0x8c7b55, c2: 0x6a5c3e, belly: 0xe2d2a8, saddle: true, s: 1.05 }));
+  rex.position.set(9, 0, -6.5); rex.rotation.y = -0.9; scene.add(rex); voxelize(rex, 0.09); solid(9, -6.5, 2.0); solid(10.4, -5.4, 1.0);
   const rt = nameTag('T-rex', '[NAMELESS]', 1, '#7fe8ff'); rt.position.set(0, 5.4, 0.6); rt.scale.set(2.4, 0.82, 1); rex.add(rt);
-  const raptor = makeTheropod({ c1: 0xc0763a, c2: 0x8a4e24, belly: 0xf0d8b0, stripes: 0x6a3a1a, crest: 0x3fa0d8, sickle: true, s: 0.42 });
-  raptor.position.set(-5, 0, 7.5); raptor.rotation.y = 2.4; scene.add(raptor); solid(-5, 7.5, 0.9);
+  const raptor = voxBuild(() => makeTheropod({ c1: 0xc0763a, c2: 0x8a4e24, belly: 0xf0d8b0, stripes: 0x6a3a1a, crest: 0x3fa0d8, sickle: true, s: 0.42 }));
+  raptor.position.set(-5, 0, 7.5); raptor.rotation.y = 2.4; scene.add(raptor); voxelize(raptor, 0.05); solid(-5, 7.5, 0.9);
   const rpt = nameTag('Raptor', '[NAMELESS]', 1, '#7fe8ff'); rpt.position.set(0, 9, 0); rpt.scale.set(4.5, 1.5, 1); raptor.add(rpt);
   anims.push(t => {
     [[rex, 0], [raptor, 1.3]].forEach(([d, ph]) => {
@@ -3230,7 +3368,7 @@ buildWorld = 'ark';
     });
   });
   // braquiosaurio caminando
-  const brach = makeBrachio(); scene.add(brach);
+  const brach = voxBuild(makeBrachio); scene.add(brach); voxelize(brach, 0.16);
   const bd = brach.userData;
   anims.push((t, dt) => {
     const a = t * 0.035, r = 23.5; brach.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); brach.rotation.y = -a;
@@ -3238,10 +3376,10 @@ buildWorld = 'ark';
     bd.neck.forEach((n, i) => n.rotation.y = Math.sin(t * 0.4 - i * 0.2) * 0.05); bd.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 0.8 - i * 0.4) * 0.1);
   });
   // pterodáctilos
-  const pts = [0, 1, 2, 3].map(i => { const p = makePtero([0xd87a5a, 0xc86a4a, 0xe08a6a, 0xb85a3a][i]); scene.add(p); p.userData.ph = i * 1.6; p.userData.r = 18 + i * 4; p.userData.y = 16 + i * 2.5; return p; });
+  const pts = [0, 1, 2, 3].map(i => { const p = voxBuild(() => makePtero([0xd87a5a, 0xc86a4a, 0xe08a6a, 0xb85a3a][i])); scene.add(p); voxelize(p, 0.07); p.userData.ph = i * 1.6; p.userData.r = 18 + i * 4; p.userData.y = 16 + i * 2.5; return p; });
   anims.push(t => pts.forEach((p, i) => { const u = p.userData, a = t * (0.18 + i * 0.03) + u.ph; p.position.set(Math.cos(a) * u.r, u.y + Math.sin(t + i) * 1.2, Math.sin(a) * u.r); p.rotation.y = -a + Math.PI; p.rotation.z = 0.3; const f = Math.sin(t * 3 + i) * 0.35; u.wings[0].rotation.z = f; u.wings[1].rotation.z = -f; }));
   // dodo que se mete en la fiesta
-  const dodo = makeDodo(); scene.add(dodo); const dd = { x: 2.5, z: 2.5, tx: 2.5, tz: 2.5, wait: 0 };
+  const dodo = voxBuild(makeDodo); scene.add(dodo); voxelize(dodo, 0.035); const dd = { x: 2.5, z: 2.5, tx: 2.5, tz: 2.5, wait: 0 };
   const dt2 = nameTag('Dodo', 'el verdadero jefe', 1, '#ffe36b'); dt2.position.set(0, 1.45, 0); dt2.scale.set(1.2, 0.41, 1); dodo.add(dt2);
   anims.push((t, dt) => {
     const dx = dd.tx - dd.x, dz = dd.tz - dd.z, d = Math.hypot(dx, dz);
@@ -3253,18 +3391,18 @@ buildWorld = 'ark';
   });
   addInteract(0, 3.6, 2.6, 'Mirar al dodo', () => say('Dodo', pick(CONFIG.ark.dodo)), null);
   // dragón de hielo
-  const iw = makeIceWolf(); iw.scale.setScalar(1.4); iw.position.set(-14, 0, 8); iw.rotation.y = 2.3; scene.add(iw); solid(-14, 8, 1.6);
+  const iw = voxBuild(makeIceWolf); iw.scale.setScalar(1.4); iw.position.set(-14, 0, 8); iw.rotation.y = 2.3; scene.add(iw); voxelize(iw, 0.06); solid(-14, 8, 1.6);
   const iwt = nameTag('Dragón de hielo', '[NAMELESS]', 1, '#7fe8ff'); iwt.position.set(0, 3.3, 0); iw.add(iwt);
   emitter({ n: 30, color: 0xe6faff, size: 0.2, life: 1.8, origin: () => V(-14 + rr(-1.2, 1.2), rr(0.3, 2.4), 8 + rr(-1.2, 1.2)), vel: () => V(rr(-0.1, 0.1), rr(0.2, 0.5), rr(-0.1, 0.1)) });
   // wyvern eléctrico flotando
-  const wy = makeStormWyvern(); wy.scale.setScalar(1.35); scene.add(wy); const WP = { x: 15, z: 5 };
+  const wy = voxBuild(makeStormWyvern); wy.scale.setScalar(1.35); scene.add(wy); voxelize(wy, 0.065); const WP = { x: 15, z: 5 };
   const wyt = nameTag('Wyvern eléctrico', '[NAMELESS]', 1, '#7fe8ff'); wyt.position.set(0, 2.0, 0); wy.add(wyt);
   const wyW = V(0, 0, 0);
   emitter({ n: 30, color: 0xfff27a, size: 0.25, life: 0.3, origin: () => { wy.getWorldPosition(wyW); return wyW.clone().add(V(rr(-1.5, 1.5), rr(-0.6, 0.8), rr(-1.5, 1.5))); }, vel: () => V(rr(-3, 3), rr(-3, 3), rr(-3, 3)) });
   // planeadora y pantera sombría
-  const gl = makeGlider(); gl.scale.setScalar(1.2); gl.position.set(-9, 0, 15); gl.rotation.y = 2.6; scene.add(gl); solid(-9, 15, 1.4);
+  const gl = voxBuild(() => makeGlider()); gl.scale.setScalar(1.2); gl.position.set(-9, 0, 15); gl.rotation.y = 2.6; scene.add(gl); voxelize(gl, 0.055); solid(-9, 15, 1.4);
   const glt = nameTag('Planeadora', '[NAMELESS]', 1, '#7fe8ff'); glt.position.set(0, 2.6, 0); gl.add(glt);
-  const sc = makeShadowCat(); sc.scale.setScalar(1.3); sc.position.set(16, 0, -14); sc.rotation.y = -0.8; scene.add(sc); solid(16, -14, 1.4);
+  const sc = voxBuild(makeShadowCat); sc.scale.setScalar(1.3); sc.position.set(16, 0, -14); sc.rotation.y = -0.8; scene.add(sc); voxelize(sc, 0.05); solid(16, -14, 1.4);
   const sct = nameTag('Pantera sombría', '[NAMELESS]', 1, '#7fe8ff'); sct.position.set(0, 3.0, 0); sc.add(sct);
   emitter({ n: 16, color: 0x6ff0ff, size: 0.22, life: 1.4, origin: () => V(16 + rr(-0.8, 0.8), rr(1.2, 2.4), -14 + rr(-0.8, 0.8)), vel: () => V(0, rr(0.2, 0.5), 0) });
   anims.push(t => {
