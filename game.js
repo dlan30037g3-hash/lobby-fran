@@ -3302,7 +3302,7 @@ buildWorld = 'ark';
   solid(WX, WZ, 3.8); solid(pp.x, pp.z, 2.2);
 
   // ---- Obelisco de cristal con los titanes en su data ----
-  const tw = new THREE.Group(); tw.position.set(0, 10, -78); scene.add(tw);
+  const tw = new THREE.Group(); tw.position.set(0, 10, -64); tw.scale.setScalar(1.3); scene.add(tw);
   const ROCK = smat(0x8a8494, { shin: 6 }), ROCK2 = smat(0x6e6878), MOSS = smat(0x6fae62, { shin: 4 });
   const CRY = smat(0xc4a8ff, { shin: 140, spec: 0xffffff, em: 0x4a2a9a, op: 0.88 }), CORE = smat(0x9ff4ff, { em: 0x2ab8d8, shin: 60 });
   const RUNE = smat(0x7ff0ff, { em: 0x3ad8f0 }), METAL = smat(0xd8c08a, { shin: 120, spec: 0xffffff, em: 0x2a1a00 });
@@ -3337,8 +3337,8 @@ buildWorld = 'ark';
     const fill = new THREE.Mesh(new THREE.BoxGeometry(6, 7.6, 6), smat(0x5fd8ff, { add: true, op: 0.07 })); fill.position.y = 3.6; cub.add(fill);
     cub.add(titanHolo(k)); return cub;
   });
-  const data = arkPanel(['DATA DE LA TRIBU ENEMIGA', '3 titanes (son nuestros)'], 16, 4.2, { border: '#ff6a6a', title: '#ff9a9a' });
-  data.position.set(0, 30, 4); tw.add(data);
+  const data = arkPanel(['DATA DE LA TRIBU ENEMIGA', '3 titanes (son nuestros)'], 20, 5.2, { border: '#ff6a6a', title: '#ff9a9a' });
+  data.position.set(0, 31, 6); tw.add(data);
   anims.push((t, dt) => {
     spire.rotation.y = t * 0.15; core.rotation.y = -t * 0.3; tw.position.y = 10 + Math.sin(t * 0.4) * 0.8;
     bands.forEach((b, i) => b.scale.setScalar(1 + Math.sin(t * 2 - i * 0.7) * 0.03));
