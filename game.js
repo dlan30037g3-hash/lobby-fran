@@ -1335,221 +1335,414 @@ function arkPanel(lines, w, h, o) {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
 }
-/* Miembro de la tribu con armadura de hierro */
-function makeTribe(o) {
-  o = o || {};
-  const g = new THREE.Group(), p = {}, IR = 0x8e959e, IR2 = 0x6a717b, DK = 0x3a3530, LE = 0x5a3f2a;
-  p.legs = [-1, 1].map(s => {
-    const hip = new THREE.Group(); hip.position.set(s * 0.15, 0.84, 0); g.add(hip);
-    box(0.23, 0.58, 0.26, IR2, hip, 0, -0.28, 0);
-    sphM(0.09, IR, hip, 0, -0.32, 0.12, 1, 1, 0.6);
-    box(0.28, 0.24, 0.38, DK, hip, 0, -0.71, 0.04);
-    return hip;
-  });
-  const torso = new THREE.Group(); torso.position.y = 0.84; g.add(torso);
-  box(0.6, 0.72, 0.36, DK, torso, 0, 0.38, 0);
-  box(0.64, 0.42, 0.42, IR, torso, 0, 0.53, 0);
-  box(0.58, 0.1, 0.39, IR2, torso, 0, 0.26, 0); box(0.56, 0.1, 0.38, IR2, torso, 0, 0.15, 0);
-  box(0.66, 0.1, 0.42, LE, torso, 0, 0.04, 0); box(0.1, 0.08, 0.03, 0xb9a46a, torso, 0, 0.04, 0.22);
-  [-1, 1].forEach(s => box(0.24, 0.26, 0.06, IR2, torso, s * 0.17, -0.12, 0.2));
-  [-1, 1].forEach(s => { sphM(0.19, IR, torso, s * 0.38, 0.72, 0, 1.2, 0.7, 1.1); box(0.3, 0.05, 0.34, IR2, torso, s * 0.4, 0.62, 0); });
-  p.arms = [-1, 1].map(s => {
-    const sh = new THREE.Group(); sh.position.set(s * 0.41, 1.46, 0); g.add(sh);
-    box(0.17, 0.46, 0.19, DK, sh, 0, -0.22, 0);
-    box(0.21, 0.3, 0.23, IR, sh, 0, -0.44, 0);
-    box(0.23, 0.2, 0.25, IR2, sh, 0, -0.63, 0);
-    const hand = new THREE.Group(); hand.position.set(0, -0.66, 0.02); sh.add(hand); sh.userData.hand = hand;
-    return sh;
-  });
-  const head = new THREE.Group(); head.position.y = 1.6; g.add(head);
-  sphM(0.25, IR, head, 0, 0.2, 0, 1, 1.08, 1.02);
-  box(0.36, 0.07, 0.05, 0x101215, head, 0, 0.21, 0.24, { noShadow: true });
-  box(0.3, 0.16, 0.07, IR2, head, 0, 0.07, 0.2);
-  box(0.05, 0.12, 0.44, IR2, head, 0, 0.43, 0);
-  box(0.4, 0.12, 0.34, IR2, head, 0, -0.02, -0.06);
-  if (o.crown) {
-    const cr = new THREE.Group(); cr.position.y = 0.48; head.add(cr);
-    const gold = mat(0xffd34a, { emissive: 0x6a4a00, shininess: 80, specular: 0xffffff });
-    mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 10, 1, true), gold, cr, 0, 0, 0).material.side = THREE.DoubleSide;
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; mesh(new THREE.ConeGeometry(0.045, 0.14, 4), gold, cr, Math.cos(a) * 0.19, 0.11, Math.sin(a) * 0.19); }
-    [0, 2, 4].forEach(i => { const a = i / 6 * TAU; sphM(0.03, mat(0xe8304a, { emissive: 0x500010 }), cr, Math.cos(a) * 0.205, 0, Math.sin(a) * 0.205); });
-  }
-  if (o.partyHat) {
-    const ph = new THREE.Group(); ph.position.set(0.04, 0.5, 0); ph.rotation.z = -0.18; head.add(ph);
-    mesh(new THREE.ConeGeometry(0.15, 0.42, 12), 0xff6fa8, ph, 0, 0.18, 0);
-    [0.05, 0.19].forEach((y, i) => cyl(0.13 - y * 0.42, 0.14 - y * 0.42, 0.04, 12, i ? 0x7ee0ff : 0xffd166, ph, 0, y, 0));
-    sphM(0.06, 0xffffff, ph, 0, 0.41, 0);
-  }
-  p.head = head; p.torso = torso; g.userData.parts = p; return g;
-}
 function ironSword() {
   const s = new THREE.Group();
   box(0.06, 0.75, 0.02, mat(0xd8dde4, { shininess: 90, specular: 0xffffff }), s, 0, 0.5, 0);
   box(0.22, 0.04, 0.06, 0x6a717b, s, 0, 0.12, 0); box(0.05, 0.18, 0.05, 0x5a3f2a, s, 0, 0.02, 0);
   return s;
 }
-/* Terópodo (T-rex o raptor) */
+/* ---------- Formas suaves: tubos sobre curvas de Bézier ---------- */
+const smCache = {};
+function smat(c, o) {
+  o = o || {};
+  const k = [c, o.shin, o.spec, o.em, o.op, o.add].join('|');
+  if (smCache[k]) return smCache[k];
+  const m = o.add
+    ? new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o.op || 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    : new THREE.MeshPhongMaterial({ color: c, shininess: o.shin != null ? o.shin : 10, specular: o.spec != null ? o.spec : 0x1a1a1a, emissive: o.em || 0, flatShading: false,
+      transparent: o.op != null, opacity: o.op != null ? o.op : 1, side: o.side || THREE.FrontSide });
+  smCache[k] = m; return m;
+}
+function sm(geo, m, parent, x, y, z, shadow) {
+  const me = new THREE.Mesh(geo, m); me.position.set(x || 0, y || 0, z || 0);
+  me.castShadow = !!shadow; me.receiveShadow = !!shadow; parent.add(me); return me;
+}
+const bz = (a, b, c, d, n) => new THREE.CubicBezierCurve3(V(...a), V(...b), V(...c), V(...d)).getPoints(n || 10).map(p => [p.x, p.y, p.z]);
+const ellG = {};
+function ell(r, segs) { const k = r + '_' + (segs || 16); return ellG[k] || (ellG[k] = new THREE.SphereGeometry(r, segs || 16, Math.round((segs || 16) * 0.75))); }
+function blob(r, m, parent, x, y, z, sx, sy, sz, shadow) { const b = sm(ell(r, r > 0.4 ? 18 : 12), m, parent, x, y, z, shadow); b.scale.set(sx || 1, sy || 1, sz || 1); return b; }
+/* Tubo que sigue una curva y cambia de grosor de forma suave */
+function taperTube(pts, radii, o) {
+  o = o || {};
+  const radial = o.radial || 14, seg = o.seg || Math.max(10, pts.length * 3);
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => V(p[0], p[1], p[2])), false, 'centripetal');
+  const sx = o.sx || 1, sy = o.sy || 1, n = radii.length - 1;
+  const rAt = t => { const f = t * n, i = Math.min(n - 1, Math.floor(f)), k = f - i, s = k * k * (3 - 2 * k); return radii[i] + (radii[i + 1] - radii[i]) * s; };
+  const pos = [], nor = [], idx = [];
+  const T = V(0, 0, 0), B = V(0, 0, 0), N = V(0, 0, 0), up = V(0, 1, 0), alt = V(0, 0, 1);
+  const frame = t => { curve.getTangentAt(t, T); const u = Math.abs(T.dot(up)) > 0.92 ? alt : up; B.crossVectors(T, u).normalize(); N.crossVectors(B, T).normalize(); };
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, P = curve.getPointAt(t), r = rAt(t); frame(t);
+    for (let j = 0; j <= radial; j++) {
+      const a = j / radial * TAU, c = Math.cos(a), s = Math.sin(a);
+      pos.push(P.x + B.x * c * r * sx + N.x * s * r * sy, P.y + B.y * c * r * sx + N.y * s * r * sy, P.z + B.z * c * r * sx + N.z * s * r * sy);
+      const nx = B.x * c / sx + N.x * s / sy, ny = B.y * c / sx + N.y * s / sy, nz = B.z * c / sx + N.z * s / sy, l = Math.hypot(nx, ny, nz) || 1;
+      nor.push(nx / l, ny / l, nz / l);
+    }
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < radial; j++) { const a = i * (radial + 1) + j, b = a + radial + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  [[0, -1], [seg, 1]].forEach(([i, dir]) => {
+    const t = i / seg, P = curve.getPointAt(t); frame(t); const c0 = pos.length / 3;
+    pos.push(P.x, P.y, P.z); nor.push(T.x * dir, T.y * dir, T.z * dir);
+    for (let j = 0; j < radial; j++) { const a = i * (radial + 1); if (dir < 0) idx.push(c0, a + j, a + j + 1); else idx.push(c0, a + j + 1, a + j); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  return g;
+}
+const tube = (pts, radii, m, parent, o, shadow) => sm(taperTube(pts, radii, o), m, parent, 0, 0, 0, shadow);
+/* Lámina con bordes de Bézier (alas, membranas) */
+function shapeMesh(shape, m, depth) {
+  const d = depth || 0.03;
+  const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: true, bevelThickness: d * 0.5, bevelSize: d * 0.5, bevelSegments: 2, curveSegments: 18 });
+  g.translate(0, 0, -d / 2); g.computeVertexNormals();
+  const me = new THREE.Mesh(g, m); me.castShadow = true; return me;
+}
+function eyeBall(parent, x, y, z, r, iris, slit, glow) {
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+  if (!glow) blob(r, smat(0xfdf8ee, { shin: 60, spec: 0x666666 }), g, 0, 0, 0);
+  blob(r * 0.72, smat(iris, { shin: 80, spec: 0x888888, em: glow ? iris : 0 }), g, 0, 0, r * 0.38, 1, 1, 0.6);
+  blob(r * 0.38, smat(0x0a0a0a, { shin: 90 }), g, 0, 0, r * 0.62, slit ? 0.35 : 1, 1, 0.5);
+  blob(r * 0.16, smat(0xffffff, { em: 0xffffff }), g, -r * 0.25, r * 0.28, r * 0.8);
+  return g;
+}
+function cone(r, h, m, parent, x, y, z, rx, ry, rz) { const c = sm(new THREE.ConeGeometry(r, h, 10), m, parent, x, y, z); c.rotation.set(rx || 0, ry || 0, rz || 0); return c; }
+function claw(parent, x, y, z, len, m, dir) { return tube(bz([x, y, z], [x, y + len * 0.1, z + len * 0.5], [x, y - len * 0.25, z + len * 0.9], [x, y - len * 0.55, z + len], 6), [len * 0.16, len * 0.1, 0.004], m, parent, { radial: 8 }); }
+
+/* ---------- Terópodo (T-rex o raptor) ---------- */
 function makeTheropod(o) {
   const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
-  const G = o.c1, G2 = o.c2, BE = o.belly;
+  const M = smat(o.c1, { shin: 14 }), M2 = smat(o.c2, { shin: 14 }), MB = smat(o.belly, { shin: 8 }), CL = smat(0xf1e8d4, { shin: 50, spec: 0x555555 });
+  tube(bz([0, 2.72, 1.5], [0, 2.9, 0.6], [0, 2.75, -0.4], [0, 2.45, -1.25], 12), [0.5, 0.9, 1.0, 0.92, 0.72], M, b, { sx: 0.95, sy: 1.05 }, true);
+  tube(bz([0, 2.3, 1.25], [0, 2.02, 0.45], [0, 2.05, -0.3], [0, 2.28, -0.95], 10), [0.38, 0.68, 0.7, 0.48], MB, b, { sx: 0.82, sy: 0.72 });
+  for (let i = 0; i < 9; i++) { const z = 1.1 - i * 0.28, y = 3.62 - Math.abs(z - 0.3) * 0.28; blob(0.11, M2, b, 0, y, z, 0.7, 0.8, 1.4); }
+  if (o.stripes) [-1, 1].forEach(s => { for (let i = 0; i < 4; i++) { const st = blob(0.35, smat(o.stripes), b, s * 0.82, 2.95 - i * 0.03, 0.7 - i * 0.48, 0.15, 0.9, 0.22); st.rotation.x = 0.4; } });
+  const neck = new THREE.Group(); neck.position.set(0, 2.82, 1.35); b.add(neck);
+  tube(bz([0, -0.1, -0.1], [0, 0.3, 0.3], [0, 0.55, 0.6], [0, 0.65, 0.9], 10), [0.6, 0.52, 0.46, 0.42], M, neck, { sx: 0.9 }, true);
+  const head = new THREE.Group(); head.position.set(0, 0.72, 0.88); neck.add(head);
+  tube(bz([0, 0.06, -0.3], [0, 0.2, 0.25], [0, 0.12, 0.8], [0, -0.02, 1.3], 12), [0.4, 0.46, 0.38, 0.3, 0.18], M, head, { sx: 1.05, sy: 0.92 }, true);
+  [-1, 1].forEach(s => {
+    const br = blob(0.16, M2, head, s * 0.27, 0.3, 0.42, 0.7, 0.45, 1.5); br.rotation.z = s * -0.3;
+    eyeBall(head, s * 0.34, 0.2, 0.42, 0.085, 0xffc93a, true).rotation.y = s * 0.9;
+    blob(0.035, smat(0x2a1a10), head, s * 0.1, 0.1, 1.22, 1, 0.6, 1);
+    blob(0.13, M, head, s * 0.33, 0.02, 0.15, 0.7, 0.8, 1.2);
+    for (let k = 0; k < 8; k++) cone(0.032, 0.13, CL, head, s * (0.29 - k * 0.022), -0.12, 0.3 + k * 0.12, Math.PI);
+  });
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.12, 0); head.add(jaw);
+  tube(bz([0, 0, -0.15], [0, -0.16, 0.35], [0, -0.16, 0.8], [0, -0.06, 1.18], 10), [0.3, 0.3, 0.23, 0.13], MB, jaw, { sx: 0.95, sy: 0.55 });
+  [-1, 1].forEach(s => { for (let k = 0; k < 7; k++) cone(0.028, 0.11, CL, jaw, s * (0.25 - k * 0.022), 0.0, 0.3 + k * 0.12); });
+  if (o.crest) for (let k = 0; k < 6; k++) { tube(bz([0, 0.4, 0.5 - k * 0.14], [0, 0.6, 0.4 - k * 0.16], [0, 0.72, 0.25 - k * 0.18], [0, 0.78, 0.1 - k * 0.2], 6), [0.05, 0.035, 0.005], smat(o.crest), head, { radial: 8 }); }
+  [-1, 1].forEach(s => {
+    const a = new THREE.Group(); a.position.set(s * 0.6, 2.55, 1.15); b.add(a);
+    tube(bz([0, 0, 0], [0, -0.2, 0.15], [0, -0.35, 0.25], [0, -0.42, 0.42], 6), [0.13, 0.1, 0.07], M2, a);
+    [-0.04, 0.04].forEach(f => claw(a, f, -0.42, 0.4, 0.14, CL));
+    if (o.feathers) for (let k = 0; k < 4; k++) tube(bz([0, -0.1 - k * 0.08, 0.05], [s * 0.05, -0.2 - k * 0.08, -0.2], [s * 0.05, -0.3 - k * 0.08, -0.35], [s * 0.04, -0.35 - k * 0.08, -0.5], 5), [0.04, 0.03, 0.003], smat(o.feathers), a, { radial: 6 });
+  });
   const legs = [-1, 1].map(s => {
-    const lg = new THREE.Group(); lg.position.set(s * 0.55, 1.9, -0.1); b.add(lg);
-    sphM(0.5, G, lg, 0, -0.15, 0, 1, 1.35, 1.25);
-    const sh = cyl(0.2, 0.15, 1.0, 6, G2, lg, 0, -0.95, -0.15); sh.rotation.x = 0.2;
-    box(0.42, 0.18, 0.72, G2, lg, 0, -1.52, 0.12);
-    for (let k = -1; k <= 1; k++) { const cl = mesh(new THREE.ConeGeometry(0.05, 0.18, 4), 0xeee6d0, lg, k * 0.13, -1.55, 0.52); cl.rotation.x = Math.PI / 2; }
-    if (o.sickle) { const sk = mesh(new THREE.ConeGeometry(0.06, 0.3, 4), 0xeee6d0, lg, 0.15 * s, -1.4, 0.3); sk.rotation.x = -0.6; }
+    const lg = new THREE.Group(); lg.position.set(s * 0.62, 2.12, -0.35); b.add(lg);
+    blob(0.56, M, lg, 0, -0.1, 0.05, 0.85, 1.25, 1.15, true);
+    tube(bz([0, -0.55, 0.25], [0, -0.95, 0.1], [0, -1.3, -0.22], [0, -1.7, -0.12], 10), [0.32, 0.26, 0.2, 0.17], M2, lg, {}, true);
+    tube(bz([0, -1.72, -0.16], [0, -1.86, 0.05], [0, -1.92, 0.3], [0, -1.94, 0.5], 8), [0.19, 0.2, 0.17, 0.12], M2, lg, { sy: 0.6 }, true);
+    for (let k = -1; k <= 1; k++) { tube(bz([k * 0.1, -1.94, 0.45], [k * 0.14, -1.96, 0.6], [k * 0.16, -1.97, 0.72], [k * 0.18, -1.98, 0.82], 6), [0.075, 0.06, 0.045], M2, lg, { radial: 8 }); claw(lg, k * 0.18, -1.96, 0.8, 0.18, CL); }
+    if (o.sickle) claw(lg, s * 0.16, -1.82, 0.4, 0.38, CL);
     return lg;
   });
-  sphM(0.95, G, b, 0, 2.4, 0, 1, 0.88, 1.6).rotation.x = -0.12;
-  sphM(0.7, BE, b, 0, 2.12, 0.35, 0.9, 0.72, 1.3);
-  if (o.stripes) for (let i = 0; i < 4; i++) box(1.92, 0.12, 0.14, o.stripes, b, 0, 2.55, -0.8 + i * 0.45).scale.x = 0.98;
-  const neck = new THREE.Group(); neck.position.set(0, 2.85, 1.25); b.add(neck);
-  sphM(0.55, G, neck, 0, 0.1, 0.2, 1, 1, 1.2);
-  const head = new THREE.Group(); head.position.set(0, 0.5, 0.65); neck.add(head);
-  box(0.82, 0.62, 1.2, G, head, 0, 0, 0.35);
-  box(0.7, 0.28, 0.62, G, head, 0, 0.04, 0.98);
-  [-1, 1].forEach(s => {
-    sphM(0.09, mat(0xffd84a, { emissive: 0x6a5000 }), head, s * 0.38, 0.14, 0.55, 0.6, 1, 1, { noShadow: true });
-    box(0.03, 0.1, 0.05, 0x111111, head, s * 0.42, 0.14, 0.56, { noShadow: true });
-    box(0.22, 0.08, 0.4, G2, head, s * 0.3, 0.32, 0.5);
-    for (let k = 0; k < 5; k++) { const tt = mesh(new THREE.ConeGeometry(0.035, 0.12, 4), 0xffffff, head, s * 0.3, -0.16, 0.45 + k * 0.17); tt.rotation.x = Math.PI; }
+  const tail = []; let prev = b;
+  [[[0, 2.45, -1.15], [0, 2.47, -1.6], [0, 2.45, -2.0], [0, 2.4, -2.35], [0.95, 0.62]],
+   [[0, -0.05, -1.15], [0, -0.05, -1.55], [0, 0, -1.95], [0, 0.03, -2.3], [0.62, 0.38]],
+   [[0, 0.03, -1.15], [0, 0.06, -1.6], [0, 0.12, -2.0], [0, 0.2, -2.4], [0.38, 0.04]]].forEach((q, i) => {
+    const tg = new THREE.Group(); tg.position.set(...(i ? [0, q[0][1], q[0][2]] : q[0])); prev.add(tg);
+    const pts = i ? bz([0, 0, 0], [0, 0, -0.4], [0, q[2][1] - q[0][1], -0.8], [0, q[3][1] - q[0][1], -1.15], 10) : bz([0, 0, 0], [0, 0.02, -0.45], [0, 0, -0.85], [0, -0.05, -1.2], 10);
+    tube(pts, [q[4][0], (q[4][0] + q[4][1]) / 2, q[4][1]], M, tg, { sx: 0.95 }, true);
+    for (let k = 0; k < 4; k++) blob(0.08 - i * 0.015, M2, tg, 0, q[4][0] * (1 - k * 0.2) * 0.95, -0.2 - k * 0.3, 0.7, 0.8, 1.4);
+    tail.push(tg); prev = tg;
   });
-  if (o.crest) for (let k = 0; k < 4; k++) { const f = mesh(new THREE.ConeGeometry(0.07, 0.4, 4), o.crest, head, 0, 0.38, 0.2 - k * 0.18); f.rotation.x = -0.6; }
-  const jaw = new THREE.Group(); jaw.position.set(0, -0.3, 0.15); head.add(jaw);
-  box(0.7, 0.2, 1.15, BE, jaw, 0, 0, 0.5);
-  [-1, 1].forEach(s => { for (let k = 0; k < 4; k++) { mesh(new THREE.ConeGeometry(0.03, 0.1, 4), 0xffffff, jaw, s * 0.27, 0.13, 0.4 + k * 0.18); } });
-  [-1, 1].forEach(s => { const a = new THREE.Group(); a.position.set(s * 0.5, 2.6, 1.05); b.add(a); const ar = box(0.12, 0.42, 0.12, G2, a, 0, -0.2, 0.05); ar.rotation.x = -0.6; });
-  const tail = []; let prev = b, pz = -1.35, py = 2.45;
-  for (let i = 0; i < 7; i++) {
-    const tg = new THREE.Group(); tg.position.set(0, py, pz); prev.add(tg);
-    sphM(0.5 - i * 0.065, G, tg, 0, 0, -0.3, 1, 0.85, 1.7);
-    tail.push(tg); prev = tg; pz = -0.55; py = i < 2 ? -0.06 : 0.0;
-  }
+  tail[1].position.set(0, -0.05, -1.15); tail[2].position.set(0, 0.0, -1.15);
   if (o.saddle) {
-    box(0.95, 0.18, 1.0, 0x7a4a28, b, 0, 3.18, -0.1); box(0.9, 0.35, 0.12, 0x6a3e20, b, 0, 3.35, -0.55);
-    box(1.98, 0.12, 0.2, 0x4a2e18, b, 0, 2.45, -0.1);
-    [-1, 1].forEach(s => { box(0.06, 0.6, 0.06, 0x4a2e18, b, s * 0.98, 2.85, -0.1); box(0.18, 0.06, 0.12, 0x9aa0a8, b, s * 0.98, 2.55, -0.1); });
+    const L = smat(0x7a4a28, { shin: 25 }), L2 = smat(0x5a3418, { shin: 20 }), MT = smat(0xb8bec6, { shin: 80, spec: 0x888888 });
+    blob(0.62, smat(0xa8323a), b, 0, 3.72, -0.15, 1.35, 0.14, 1.35);
+    blob(0.5, L, b, 0, 3.86, -0.15, 1.1, 0.3, 1.25, true);
+    const cant = sm(new THREE.TorusGeometry(0.35, 0.07, 10, 20, Math.PI), L2, b, 0, 3.9, -0.62); cant.rotation.y = 0;
+    blob(0.12, L2, b, 0, 4.05, 0.38, 1, 1.3, 1);
+    const strap = sm(new THREE.TorusGeometry(1.0, 0.05, 8, 40), L2, b, 0, 2.78, -0.2); strap.scale.set(0.97, 1.07, 1);
+    [-1, 1].forEach(s => { tube([[s * 0.62, 3.75, -0.15], [s * 0.85, 3.3, -0.15], [s * 0.88, 3.0, -0.15]], [0.03, 0.03, 0.03], L2, b, { radial: 6 }); sm(new THREE.TorusGeometry(0.09, 0.025, 6, 12), MT, b, s * 0.9, 2.9, -0.15).rotation.y = Math.PI / 2; });
   }
   d.scale.setScalar(o.s || 1);
   d.userData = { b, head, jaw, neck, tail, legs }; return d;
 }
 function makeBrachio() {
   const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
-  const C = 0x8aa9b8, C2 = 0x6e8d9c, BE = 0xd8e2dc;
-  sphM(2.0, C, b, 0, 5.0, 0, 1, 0.85, 1.55); sphM(1.5, BE, b, 0, 4.4, 0.4, 0.95, 0.6, 1.3);
-  const legs = [[-1, 1.6], [1, 1.6], [-1, -1.6], [1, -1.6]].map(([s, z]) => { const lg = new THREE.Group(); lg.position.set(s * 1.15, 4.4, z); b.add(lg); cyl(0.55, 0.5, 4.4, 7, C2, lg, 0, -2.2, 0); cyl(0.6, 0.6, 0.25, 7, 0x5a6f7a, lg, 0, -4.3, 0); return lg; });
-  const neck = []; let prev = b, pz = 2.6, py = 6.0;
-  for (let i = 0; i < 7; i++) { const ng = new THREE.Group(); ng.position.set(0, py, pz); ng.rotation.x = -0.18; prev.add(ng); sphM(0.62 - i * 0.05, C, ng, 0, 0.6, 0, 1, 1.5, 1); neck.push(ng); prev = ng; pz = 0.15; py = 1.1; }
-  const head = new THREE.Group(); head.position.set(0, 1.4, 0.3); prev.add(head);
-  sphM(0.45, C, head, 0, 0, 0.2, 1, 0.8, 1.4); [-1, 1].forEach(s => box(0.06, 0.12, 0.06, 0x111111, head, s * 0.3, 0.12, 0.4));
-  const tail = []; prev = b; pz = -2.9; py = 5.0;
-  for (let i = 0; i < 8; i++) { const tg = new THREE.Group(); tg.position.set(0, py, pz); prev.add(tg); sphM(0.7 - i * 0.08, C, tg, 0, 0, -0.5, 1, 0.8, 1.8); tail.push(tg); prev = tg; pz = -0.9; py = -0.2; }
-  for (let i = 0; i < 6; i++) box(0.12, 0.25, 0.4, C2, b, 0, 6.6 - Math.abs(i - 2.5) * 0.08, -1.6 + i * 0.6);
+  const M = smat(0x8aa9b8, { shin: 12 }), M2 = smat(0x6e8d9c), MB = smat(0xd8e2dc), SP = smat(0x5d7a88);
+  tube(bz([0, 5.4, 2.8], [0, 6.2, 1.2], [0, 6.1, -1.2], [0, 5.3, -2.8], 14), [1.2, 2.0, 2.1, 1.85, 1.3], M, b, { sx: 0.95, sy: 0.9 }, true);
+  tube(bz([0, 4.5, 2.2], [0, 4.0, 0.8], [0, 4.0, -0.8], [0, 4.5, -2.2], 10), [0.9, 1.45, 1.45, 0.9], MB, b, { sx: 0.82, sy: 0.6 });
+  for (let i = 0; i < 4; i++) { const st = blob(0.7, SP, b, 0, 7.45 - Math.abs(i - 1.5) * 0.15, 1.4 - i * 0.9, 1.6, 0.12, 0.35); }
+  const legs = [[-1, 1.7], [1, 1.7], [-1, -1.7], [1, -1.7]].map(([s, z]) => {
+    const lg = new THREE.Group(); lg.position.set(s * 1.25, 4.6, z); b.add(lg);
+    blob(0.85, M, lg, 0, 0.1, 0, 0.9, 1.2, 1, true);
+    tube(bz([0, -0.4, 0], [0, -1.6, 0.12], [0, -3.0, -0.05], [0, -4.35, 0.08], 10), [0.66, 0.55, 0.52, 0.6], M2, lg, {}, true);
+    for (let k = -1; k <= 1; k++) blob(0.14, smat(0xe8e0cc, { shin: 40 }), lg, k * 0.25, -4.45, 0.5, 1, 0.7, 0.9);
+    return lg;
+  });
+  const neck = []; let prev = b;
+  [[0, 6.0, 2.6], [0, 1.8, 1.0], [0, 1.9, 0.6], [0, 1.6, 0.4]].forEach((p, i) => {
+    const ng = new THREE.Group(); ng.position.set(...p); prev.add(ng);
+    const r0 = [1.05, 0.78, 0.6, 0.48][i], r1 = [0.8, 0.62, 0.5, 0.42][i];
+    tube(bz([0, 0, 0], [0, 0.6, 0.35], [0, 1.2, 0.6], [0, 1.9, 0.9 - i * 0.2], 10), [r0, (r0 + r1) / 2, r1], M, ng, {}, true);
+    neck.push(ng); prev = ng;
+  });
+  const head = new THREE.Group(); head.position.set(0, 1.75, 0.5); prev.add(head);
+  tube(bz([0, 0, -0.3], [0, 0.15, 0.1], [0, 0.1, 0.55], [0, -0.05, 0.95], 10), [0.42, 0.48, 0.38, 0.22], M, head, { sx: 0.85 }, true);
+  blob(0.3, M2, head, 0, 0.42, 0.1, 0.8, 0.7, 1.2);
+  [-1, 1].forEach(s => eyeBall(head, s * 0.3, 0.18, 0.15, 0.08, 0x3a2a1a).rotation.y = s * 1.0);
+  const tail = []; prev = b;
+  [[0, 5.5, -2.8, 1.4, 1.0], [0, -0.15, -2.0, 1.0, 0.6], [0, -0.2, -2.0, 0.6, 0.3], [0, -0.15, -2.0, 0.3, 0.04]].forEach((q, i) => {
+    const tg = new THREE.Group(); tg.position.set(q[0], q[1], q[2]); prev.add(tg);
+    tube(bz([0, 0, 0], [0, -0.1, -0.7], [0, -0.15, -1.4], [0, -0.2, -2.1], 10), [q[3], (q[3] + q[4]) / 2, q[4]], M, tg, {}, true);
+    tail.push(tg); prev = tg;
+  });
   d.userData = { b, legs, neck, tail }; return d;
 }
 function makePtero(c) {
-  const d = new THREE.Group();
-  sphM(0.3, c, d, 0, 0, 0, 0.9, 0.8, 1.6);
-  const head = new THREE.Group(); head.position.set(0, 0.15, 0.55); d.add(head);
-  sphM(0.18, c, head, 0, 0, 0); const bk = mesh(new THREE.ConeGeometry(0.08, 0.8, 4), 0xe8c07a, head, 0, -0.03, 0.45); bk.rotation.x = Math.PI / 2;
-  const cr = mesh(new THREE.ConeGeometry(0.07, 0.7, 4), 0xd8503a, head, 0, 0.12, -0.35); cr.rotation.x = -Math.PI / 2 - 0.3;
-  const wm = new THREE.MeshPhongMaterial({ color: 0xc46a4a, side: THREE.DoubleSide, flatShading: true, shininess: 0 });
+  const d = new THREE.Group(), M = smat(c, { shin: 12 }), MW = smat(new THREE.Color(c).multiplyScalar(0.85).getHex(), { side: THREE.DoubleSide, shin: 6 }), BK = smat(0xe8c07a, { shin: 40 });
+  tube(bz([0, 0, 0.6], [0, 0.05, 0.2], [0, 0, -0.3], [0, -0.05, -0.7], 10), [0.18, 0.3, 0.28, 0.08], M, d);
+  const head = new THREE.Group(); head.position.set(0, 0.15, 0.62); d.add(head);
+  blob(0.17, M, head, 0, 0, 0, 1, 1, 1.2);
+  tube(bz([0, -0.02, 0.1], [0, -0.04, 0.45], [0, -0.07, 0.8], [0, -0.12, 1.15], 10), [0.09, 0.06, 0.035, 0.004], BK, head);
+  tube(bz([0, 0.1, -0.05], [0, 0.25, -0.3], [0, 0.32, -0.55], [0, 0.35, -0.8], 8), [0.07, 0.05, 0.004], smat(0xd8503a), head, { sx: 0.3 });
+  [-1, 1].forEach(s => eyeBall(head, s * 0.12, 0.05, 0.08, 0.05, 0x3a2010).rotation.y = s * 1.1);
   const wings = [-1, 1].map(s => {
-    const sh = new THREE.Shape(); sh.moveTo(0, 0.25); sh.lineTo(s * 2.3, 0.1); sh.lineTo(s * 1.2, -0.25); sh.lineTo(0, -0.35);
-    const w = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); w.rotation.x = -Math.PI / 2; const wg = new THREE.Group(); wg.add(w); d.add(wg); return wg;
+    const wg = new THREE.Group(); d.add(wg);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0.4); sh.bezierCurveTo(s * 0.9, 0.55, s * 1.8, 0.45, s * 2.6, 0.15);
+    sh.bezierCurveTo(s * 2.0, -0.05, s * 1.5, -0.2, s * 1.1, -0.45); sh.bezierCurveTo(s * 0.7, -0.35, s * 0.3, -0.55, 0, -0.5); sh.lineTo(0, 0.4);
+    const w = shapeMesh(sh, MW, 0.03); w.rotation.x = -Math.PI / 2; wg.add(w);
+    tube(bz([0, 0, -0.4], [s * 0.9, 0.02, -0.5], [s * 1.8, 0.02, -0.4], [s * 2.6, 0, -0.15], 10), [0.05, 0.04, 0.02], M, wg, { radial: 8 });
+    return wg;
   });
   d.userData = { wings }; return d;
 }
 function makeDodo() {
-  const d = new THREE.Group();
-  sphM(0.32, 0x7d8aa0, d, 0, 0.45, 0, 1, 0.95, 1.15); sphM(0.24, 0xc8cdd6, d, 0, 0.38, 0.12, 0.95, 0.85, 0.9);
-  const head = new THREE.Group(); head.position.set(0, 0.78, 0.22); d.add(head);
-  sphM(0.17, 0x8d99ad, head, 0, 0, 0);
-  const bk = mesh(new THREE.ConeGeometry(0.08, 0.28, 6), 0xe2c48a, head, 0, -0.03, 0.22); bk.rotation.x = Math.PI / 2 + 0.25;
-  sphM(0.06, 0xd4a860, head, 0, -0.08, 0.34);
-  [-1, 1].forEach(s => { sphM(0.035, 0xffffff, head, s * 0.1, 0.05, 0.12, 1, 1, 1, { noShadow: true }); sphM(0.018, 0x111111, head, s * 0.11, 0.05, 0.145, 1, 1, 1, { noShadow: true }); });
-  [-1, 1].forEach(s => { const w = sphM(0.08, 0x6a7690, d, s * 0.3, 0.5, -0.02, 0.4, 1, 1.4); w.rotation.z = s * 0.4; });
-  sphM(0.1, 0xf4f4f4, d, 0, 0.6, -0.36);
-  const legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * 0.12, 0.2, 0); d.add(l); box(0.05, 0.22, 0.05, 0xe0b860, l, 0, -0.08, 0); box(0.12, 0.03, 0.14, 0xe0b860, l, 0, -0.19, 0.03); return l; });
+  const d = new THREE.Group(), M = smat(0x7d8aa0, { shin: 10 }), MB = smat(0xc8cdd6), BK = smat(0xe2c48a, { shin: 30 }), LG = smat(0xe0b860, { shin: 20 });
+  blob(0.34, M, d, 0, 0.48, 0, 1, 0.95, 1.15, true); blob(0.26, MB, d, 0, 0.4, 0.13, 0.95, 0.85, 0.9);
+  const head = new THREE.Group(); head.position.set(0, 0.8, 0.24); d.add(head);
+  blob(0.18, smat(0x8d99ad), head, 0, 0, 0, 1, 1, 1.05);
+  tube(bz([0, -0.02, 0.12], [0, 0.0, 0.3], [0, -0.04, 0.42], [0, -0.13, 0.46], 10), [0.1, 0.09, 0.06, 0.02], BK, head);
+  [-1, 1].forEach(s => eyeBall(head, s * 0.11, 0.05, 0.1, 0.045, 0x2a2a2a).rotation.y = s * 0.8);
+  [-1, 1].forEach(s => { const w = blob(0.1, smat(0x6a7690), d, s * 0.31, 0.52, -0.02, 0.4, 1, 1.5); w.rotation.z = s * 0.4; });
+  for (let k = -2; k <= 2; k++) tube(bz([k * 0.04, 0.55, -0.3], [k * 0.07, 0.7, -0.42], [k * 0.08, 0.82, -0.4], [k * 0.06, 0.88, -0.32], 6), [0.05, 0.035, 0.005], smat(0xf4f4f4), d, { radial: 8 });
+  const legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * 0.12, 0.22, 0); d.add(l); tube([[0, 0.02, 0], [0, -0.1, 0.01], [0, -0.19, 0.02]], [0.035, 0.03, 0.03], LG, l, { radial: 8 }); for (let k = -1; k <= 1; k++) tube([[0, -0.2, 0.02], [k * 0.04, -0.21, 0.09], [k * 0.06, -0.21, 0.14]], [0.018, 0.015, 0.008], LG, l, { radial: 6 }); return l; });
   d.userData = { head, legs }; return d;
 }
-/* Criaturas de diseño propio inspiradas en las de ARK */
+/* Cuadrúpedo genérico para las criaturas especiales */
+function quadBody(b, o) {
+  const M = o.M, MB = o.MB;
+  tube(bz([0, o.h + 0.1, o.len * 0.55], [0, o.h + 0.25, o.len * 0.2], [0, o.h + 0.2, -o.len * 0.2], [0, o.h, -o.len * 0.55], 12), [o.r * 0.7, o.r, o.r * 0.95, o.r * 0.7], M, b, { sx: 0.9, sy: 1 }, true);
+  tube(bz([0, o.h - o.r * 0.3, o.len * 0.45], [0, o.h - o.r * 0.55, o.len * 0.15], [0, o.h - o.r * 0.5, -o.len * 0.15], [0, o.h - o.r * 0.3, -o.len * 0.4], 8), [o.r * 0.5, o.r * 0.7, o.r * 0.65, o.r * 0.4], MB, b, { sx: 0.8, sy: 0.6 });
+  return [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([s, f]) => {
+    const lg = new THREE.Group(); lg.position.set(s * o.r * 0.62, o.h - 0.05, f * o.len * 0.38); b.add(lg);
+    blob(o.r * 0.42, M, lg, 0, 0, 0, 0.9, 1.3, 1.1, true);
+    const back = f < 0 ? 1 : -1;
+    tube(bz([0, -o.r * 0.3, 0], [0, -o.h * 0.4, back * 0.12], [0, -o.h * 0.65, back * -0.05], [0, -o.h + 0.12, 0.02], 10), [o.r * 0.28, o.r * 0.22, o.r * 0.18, o.r * 0.16], o.M2 || M, lg, {}, true);
+    blob(o.r * 0.22, o.M2 || M, lg, 0, -o.h + 0.08, 0.08, 1, 0.55, 1.4);
+    if (o.claw) for (let k = -1; k <= 1; k++) claw(lg, k * o.r * 0.1, -o.h + 0.1, o.r * 0.28, 0.12, o.claw);
+    return lg;
+  });
+}
+function chainTail(b, start, segs, r0, M, lift) {
+  const tail = []; let prev = b;
+  for (let i = 0; i < segs; i++) {
+    const tg = new THREE.Group(); tg.position.set(...(i ? [0, lift || 0, -0.85] : start)); prev.add(tg);
+    const ra = r0 * (1 - i / segs), rb = r0 * (1 - (i + 1) / segs) + 0.01;
+    tube(bz([0, 0, 0], [0, 0.02, -0.3], [0, (lift || 0) * 0.5, -0.6], [0, lift || 0, -0.88], 8), [ra, (ra + rb) / 2, rb], M, tg, {}, i === 0);
+    tail.push(tg); prev = tg;
+  }
+  return tail;
+}
 function makeIceWolf() {
   const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
-  const W = 0xdcecf6, B = 0x5aa0d8, iceM = mat(0xaef0ff, { emissive: 0x2a8ab8, transparent: true, opacity: 0.9 });
-  sphM(0.75, W, b, 0, 1.5, 0, 0.9, 0.8, 1.6);
-  for (let i = 0; i < 3; i++) box(1.3, 0.1, 0.18, B, b, 0, 1.65, -0.6 + i * 0.45);
-  const legs = [[-1, 0.8], [1, 0.8], [-1, -0.8], [1, -0.8]].map(([s, z]) => { const lg = new THREE.Group(); lg.position.set(s * 0.45, 1.2, z); b.add(lg); sphM(0.26, W, lg, 0, 0, 0, 1, 1.3, 1.1); cyl(0.12, 0.09, 1.0, 6, W, lg, 0, -0.6, 0.05); box(0.22, 0.12, 0.3, B, lg, 0, -1.12, 0.08); return lg; });
-  const head = new THREE.Group(); head.position.set(0, 2.05, 1.25); b.add(head);
-  sphM(0.38, W, head, 0, 0, 0, 1, 0.9, 1.1); box(0.36, 0.26, 0.6, W, head, 0, -0.08, 0.45);
-  box(0.06, 0.06, 0.04, 0x223344, head, 0, -0.02, 0.76);
+  const M = smat(0xe2eff7, { shin: 20 }), M2 = smat(0xb8d4e6), BL = smat(0x5aa0d8, { shin: 20 }), ICE = smat(0xaef0ff, { shin: 120, spec: 0xffffff, em: 0x1a6a90, op: 0.88 });
+  const legs = quadBody(b, { M, MB: smat(0xf6fbff), M2, h: 1.3, r: 0.62, len: 2.2, claw: smat(0x9fe8ff, { shin: 80, em: 0x1a6a90 }) });
+  [-1, 1].forEach(s => { for (let i = 0; i < 3; i++) { const st = blob(0.4, BL, b, s * 0.5, 1.6, 0.5 - i * 0.5, 0.12, 0.65, 0.18); st.rotation.x = 0.4; } });
+  for (let i = 0; i < 7; i++) blob(0.2, smat(0xffffff), b, 0, 1.55, 1.0 - i * 0.08, 1.8 - i * 0.15, 1.1, 1);
+  const head = new THREE.Group(); head.position.set(0, 2.05, 1.35); b.add(head);
+  tube(bz([0, -0.55, -0.45], [0, -0.3, -0.25], [0, -0.1, -0.1], [0, 0, 0], 8), [0.4, 0.34, 0.3], M, b === null ? head : head, {});
+  tube(bz([0, 0.05, -0.15], [0, 0.12, 0.2], [0, 0.02, 0.5], [0, -0.08, 0.78], 10), [0.3, 0.32, 0.22, 0.12], M, head, { sx: 1, sy: 0.85 }, true);
+  tube(bz([0, -0.12, 0.05], [0, -0.2, 0.35], [0, -0.2, 0.55], [0, -0.16, 0.72], 8), [0.2, 0.18, 0.12, 0.06], M2, head, { sy: 0.55 });
   [-1, 1].forEach(s => {
-    sphM(0.07, mat(0x6fe8ff, { emissive: 0x1a8ab8 }), head, s * 0.2, 0.1, 0.32, 1, 0.7, 0.6, { noShadow: true });
-    const h = mesh(new THREE.ConeGeometry(0.08, 0.65, 5), iceM, head, s * 0.2, 0.32, -0.2, { noShadow: true }); h.rotation.set(-1.1, 0, s * -0.3);
-    const e = mesh(new THREE.ConeGeometry(0.1, 0.3, 4), W, head, s * 0.28, 0.25, 0.05); e.rotation.z = s * -0.4;
+    eyeBall(head, s * 0.2, 0.12, 0.28, 0.06, 0x3fd8ff, false, true).rotation.y = s * 0.7;
+    tube(bz([s * 0.16, 0.22, 0.05], [s * 0.3, 0.45, -0.15], [s * 0.38, 0.55, -0.45], [s * 0.32, 0.6, -0.75], 10), [0.07, 0.05, 0.03, 0.004], ICE, head, { radial: 10 });
+    tube(bz([s * 0.24, 0.18, -0.05], [s * 0.45, 0.25, -0.15], [s * 0.55, 0.28, -0.3], [s * 0.6, 0.3, -0.45], 8), [0.05, 0.035, 0.004], ICE, head, { radial: 8 });
+    const ear = blob(0.12, M, head, s * 0.24, 0.3, -0.05, 0.5, 1.2, 0.35); ear.rotation.z = s * -0.4;
   });
-  for (let i = 0; i < 6; i++) { const c = mesh(new THREE.OctahedronGeometry(0.14), iceM, b, 0, 2.15 - Math.abs(i - 1.5) * 0.06, 0.9 - i * 0.4, { noShadow: true }); c.scale.y = 2.2; c.rotation.x = -0.4; }
-  const wm = new THREE.MeshPhongMaterial({ color: 0x9fd8f0, side: THREE.DoubleSide, flatShading: true, shininess: 30, transparent: true, opacity: 0.9 });
-  const wings = [-1, 1].map(s => { const wg = new THREE.Group(); wg.position.set(s * 0.45, 2.0, 0.2); b.add(wg); const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s * 1.2, 0.5); sh.lineTo(s * 1.0, -0.2); sh.lineTo(s * 0.5, -0.35); sh.lineTo(0, -0.3); wg.add(new THREE.Mesh(new THREE.ShapeGeometry(sh), wm)); wg.rotation.y = s * 0.6; return wg; });
-  const tail = []; let prev = b, pz = -1.1, py = 1.6;
-  for (let i = 0; i < 6; i++) { const tg = new THREE.Group(); tg.position.set(0, py, pz); prev.add(tg); sphM(0.24 - i * 0.03, W, tg, 0, 0, -0.2, 1, 1, 1.6); tail.push(tg); prev = tg; pz = -0.38; py = 0.02; }
-  const tc = mesh(new THREE.OctahedronGeometry(0.2), iceM, prev, 0, 0, -0.45, { noShadow: true }); tc.scale.z = 2;
+  for (let i = 0; i < 7; i++) { const c = sm(new THREE.OctahedronGeometry(0.14 + (i < 3 ? 0.05 : 0)), ICE, b, 0, 2.05 - i * 0.03, 0.9 - i * 0.42); c.scale.y = 2.4; c.rotation.x = -0.5; }
+  const WM = smat(0x9fd8f0, { side: THREE.DoubleSide, shin: 60, op: 0.85, em: 0x103a50 });
+  const wings = [-1, 1].map(s => {
+    const wg = new THREE.Group(); wg.position.set(s * 0.45, 2.0, 0.3); b.add(wg);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.bezierCurveTo(s * 0.5, 0.45, s * 1.0, 0.7, s * 1.4, 0.65);
+    sh.bezierCurveTo(s * 1.2, 0.3, s * 1.0, 0.0, s * 0.8, -0.25); sh.bezierCurveTo(s * 0.5, -0.2, s * 0.25, -0.35, 0, -0.3); sh.lineTo(0, 0);
+    wg.add(shapeMesh(sh, WM, 0.03)); wg.rotation.y = s * 0.6;
+    tube(bz([0, 0, 0], [s * 0.5, 0.45, 0], [s * 1.0, 0.7, 0], [s * 1.4, 0.65, 0], 10), [0.05, 0.04, 0.01], ICE, wg, { radial: 8 });
+    return wg;
+  });
+  const tail = chainTail(b, [0, 1.45, -1.15], 3, 0.32, M, 0.12);
+  const tc = sm(new THREE.OctahedronGeometry(0.22), ICE, tail[2], 0, 0.12, -0.95); tc.scale.z = 2.2;
   d.userData = { b, head, wings, tail, legs }; return d;
 }
 function makeStormWyvern() {
   const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
-  const T = 0x2f7f8f, T2 = 0x1f5f6c, Y = mat(0xffe04a, { emissive: 0xc8a000 });
-  sphM(0.7, T, b, 0, 0, 0, 0.85, 0.85, 1.6);
-  for (let i = 0; i < 4; i++) box(0.9, 0.08, 0.1, Y, b, 0, 0.45, -0.7 + i * 0.4, { noShadow: true });
-  const neck = new THREE.Group(); neck.position.set(0, 0.35, 1.0); b.add(neck); sphM(0.32, T, neck, 0, 0.3, 0.2, 1, 1.4, 1);
-  const head = new THREE.Group(); head.position.set(0, 0.8, 0.5); neck.add(head);
-  sphM(0.34, T, head, 0, 0, 0, 1, 0.8, 1.2); box(0.3, 0.2, 0.5, T, head, 0, -0.06, 0.45);
-  [-1, 1].forEach(s => { sphM(0.06, Y, head, s * 0.2, 0.08, 0.28, 1, 0.7, 0.7, { noShadow: true }); const h = mesh(new THREE.ConeGeometry(0.06, 0.55, 5), Y, head, s * 0.18, 0.25, -0.3); h.rotation.set(-1.3, 0, s * -0.25); });
-  const wm = new THREE.MeshPhongMaterial({ color: 0x3a9aac, side: THREE.DoubleSide, flatShading: true, shininess: 0 });
-  const wings = [-1, 1].map(s => { const wg = new THREE.Group(); wg.position.set(s * 0.5, 0.35, 0.2); b.add(wg); const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s * 1.5, 0.9); sh.lineTo(s * 3.0, 0.7); sh.lineTo(s * 2.4, -0.2); sh.lineTo(s * 1.6, -0.6); sh.lineTo(s * 0.9, -0.3); sh.lineTo(0, -0.5); const w = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); w.rotation.x = -Math.PI / 2 + 0.55; wg.add(w); box(2.9, 0.05, 0.05, Y, wg, s * 1.5, 0.05, -0.3, { noShadow: true }).rotation.y = s * -0.3; return wg; });
-  [-1, 1].forEach(s => { const lg = new THREE.Group(); lg.position.set(s * 0.35, -0.4, -0.4); b.add(lg); cyl(0.12, 0.08, 0.7, 6, T2, lg, 0, -0.35, 0); box(0.2, 0.08, 0.3, T2, lg, 0, -0.72, 0.08); });
-  const tail = []; let prev = b, pz = -1.0;
-  for (let i = 0; i < 7; i++) { const tg = new THREE.Group(); tg.position.set(0, 0, pz); prev.add(tg); sphM(0.22 - i * 0.025, i % 2 ? T : T2, tg, 0, 0, -0.22, 1, 1, 1.6); tail.push(tg); prev = tg; pz = -0.4; }
-  const tb = mesh(new THREE.ConeGeometry(0.16, 0.45, 3), Y, prev, 0, 0, -0.4, { noShadow: true }); tb.rotation.x = -Math.PI / 2;
+  const M = smat(0x2f7f8f, { shin: 25 }), M2 = smat(0x1f5f6c), MB = smat(0x8fd0c8), Y = smat(0xffe04a, { em: 0xb08a00, shin: 60 }), WM = smat(0x3a9aac, { side: THREE.DoubleSide, shin: 10 });
+  tube(bz([0, 0.25, 1.05], [0, 0.3, 0.4], [0, 0.15, -0.4], [0, 0, -1.0], 12), [0.4, 0.72, 0.7, 0.45], M, b, { sx: 0.85 }, true);
+  tube(bz([0, -0.15, 0.85], [0, -0.35, 0.3], [0, -0.3, -0.3], [0, -0.15, -0.8], 8), [0.3, 0.5, 0.45, 0.25], MB, b, { sx: 0.75, sy: 0.55 });
+  for (let i = 0; i < 6; i++) { const st = blob(0.06, Y, b, 0, 0.92 - Math.abs(i - 2) * 0.04, 0.7 - i * 0.32, 1, 0.6, 2.2); }
+  tube(bz([0, 0.3, 0.95], [0, 0.7, 1.15], [0, 1.05, 1.25], [0, 1.25, 1.45], 10), [0.35, 0.3, 0.26, 0.24], M, b, {}, true);
+  const head = new THREE.Group(); head.position.set(0, 1.35, 1.55); b.add(head);
+  tube(bz([0, 0.05, -0.2], [0, 0.12, 0.15], [0, 0.04, 0.5], [0, -0.06, 0.8], 10), [0.28, 0.3, 0.2, 0.08], M, head, { sy: 0.85 }, true);
+  tube(bz([0, -0.12, 0.0], [0, -0.2, 0.3], [0, -0.18, 0.55], [0, -0.12, 0.72], 8), [0.18, 0.16, 0.1, 0.04], MB, head, { sy: 0.5 });
+  [-1, 1].forEach(s => {
+    eyeBall(head, s * 0.18, 0.12, 0.18, 0.055, 0xffe04a, true, true).rotation.y = s * 0.8;
+    tube(bz([s * 0.12, 0.2, -0.05], [s * 0.2, 0.4, -0.3], [s * 0.22, 0.5, -0.6], [s * 0.18, 0.52, -0.9], 10), [0.06, 0.045, 0.025, 0.004], Y, head, { radial: 8 });
+  });
+  const wings = [-1, 1].map(s => {
+    const wg = new THREE.Group(); wg.position.set(s * 0.45, 0.45, 0.3); b.add(wg);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0.2); sh.bezierCurveTo(s * 1.0, 1.0, s * 2.2, 1.1, s * 3.2, 0.8);
+    sh.quadraticCurveTo(s * 2.9, 0.2, s * 2.6, -0.3); sh.quadraticCurveTo(s * 2.2, 0.0, s * 1.8, -0.6); sh.quadraticCurveTo(s * 1.4, -0.3, s * 1.0, -0.7); sh.quadraticCurveTo(s * 0.5, -0.4, 0, -0.5); sh.lineTo(0, 0.2);
+    const w = shapeMesh(sh, WM, 0.035); w.rotation.x = -Math.PI / 2 + 0.55; wg.add(w);
+    const bones = new THREE.Group(); bones.rotation.x = -Math.PI / 2 + 0.55; wg.add(bones);
+    tube(bz([0, 0.2, 0], [s * 1.0, 1.0, 0], [s * 2.2, 1.1, 0], [s * 3.2, 0.8, 0], 12), [0.09, 0.07, 0.04, 0.01], M2, bones, { radial: 8 });
+    [[2.6, -0.3], [1.8, -0.6], [1.0, -0.7]].forEach(e => tube(bz([s * 1.5, 0.95, 0], [s * (1.5 + e[0]) / 2, 0.6, 0], [s * e[0], 0.1, 0], [s * e[0], e[1], 0], 8), [0.04, 0.03, 0.01], Y, bones, { radial: 6 }));
+    return wg;
+  });
+  [-1, 1].forEach(s => { const lg = new THREE.Group(); lg.position.set(s * 0.35, -0.3, -0.45); b.add(lg); blob(0.25, M, lg, 0, 0, 0, 0.9, 1.2, 1.1); tube(bz([0, -0.15, 0], [0, -0.45, 0.15], [0, -0.7, 0], [0, -0.85, 0.1], 8), [0.14, 0.1, 0.08], M2, lg); for (let k = -1; k <= 1; k++) claw(lg, k * 0.07, -0.86, 0.12, 0.16, Y); });
+  const tail = chainTail(b, [0, 0, -0.95], 3, 0.36, M, 0.02);
+  const bl = new THREE.Shape(); bl.moveTo(0, 0); bl.bezierCurveTo(0.35, -0.1, 0.3, -0.5, 0, -0.75); bl.bezierCurveTo(-0.3, -0.5, -0.35, -0.1, 0, 0);
+  const blade = shapeMesh(bl, Y, 0.04); blade.position.set(0, 0, -0.85); blade.rotation.x = -Math.PI / 2; tail[2].add(blade);
   d.userData = { b, head, wings, tail }; return d;
 }
 function makeGlider() {
   const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
-  const P = 0x8f7ad0, P2 = 0x6f5ab0, CR = 0xf2e6d8, M = new THREE.MeshPhongMaterial({ color: 0x5fc8c0, side: THREE.DoubleSide, flatShading: true, shininess: 0, transparent: true, opacity: 0.9 });
-  sphM(0.7, P, b, 0, 1.1, 0, 1.05, 0.85, 1.5); sphM(0.5, CR, b, 0, 0.9, 0.15, 0.95, 0.7, 1.2);
-  const legs = [[-1, 0.75], [1, 0.75], [-1, -0.75], [1, -0.75]].map(([s, z]) => { const lg = new THREE.Group(); lg.position.set(s * 0.55, 0.85, z); b.add(lg); cyl(0.13, 0.1, 0.8, 6, P2, lg, 0, -0.4, 0); box(0.2, 0.08, 0.26, CR, lg, 0, -0.82, 0.06); return lg; });
-  const flaps = [-1, 1].map(s => { const f = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.6), M); f.position.set(s * 0.85, 0.95, 0); f.rotation.set(-Math.PI / 2, 0, 0); f.rotation.y = s * 0.15; b.add(f); return f; });
-  const head = new THREE.Group(); head.position.set(0, 1.55, 1.05); b.add(head);
-  sphM(0.4, P, head, 0, 0, 0, 1, 0.9, 1.05); sphM(0.2, CR, head, 0, -0.1, 0.32, 1.1, 0.8, 0.8);
-  box(0.08, 0.05, 0.04, 0x3a2a3a, head, 0, -0.04, 0.48);
-  [-1, 1].forEach(s => { sphM(0.08, 0x1a1428, head, s * 0.18, 0.08, 0.3, 0.9, 1.1, 0.6, { noShadow: true }); sphM(0.025, 0xffffff, head, s * 0.16, 0.12, 0.35, 1, 1, 1, { noShadow: true }); const ear = sphM(0.22, P2, head, s * 0.32, 0.38, -0.05, 0.6, 1.3, 0.25); ear.rotation.z = s * -0.5; });
-  const tail = new THREE.Group(); tail.position.set(0, 1.2, -1.0); b.add(tail);
-  sphM(0.32, CR, tail, 0, 0.2, -0.4, 0.8, 0.9, 1.6); sphM(0.28, P, tail, 0, 0.45, -0.9, 0.8, 0.9, 1.2);
+  const M = smat(0x8f7ad0, { shin: 8 }), M2 = smat(0x6f5ab0), CR = smat(0xf2e6d8), FL = smat(0x5fc8c0, { side: THREE.DoubleSide, op: 0.92, shin: 20 });
+  const legs = quadBody(b, { M, MB: CR, M2, h: 0.95, r: 0.68, len: 1.9 });
+  const flaps = [-1, 1].map(s => {
+    const fg = new THREE.Group(); fg.position.set(s * 0.55, 1.0, 0); b.add(fg);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0.75); sh.bezierCurveTo(s * 0.5, 0.75, s * 0.9, 0.55, s * 1.0, 0.0); sh.bezierCurveTo(s * 0.9, -0.55, s * 0.5, -0.75, 0, -0.75); sh.lineTo(0, 0.75);
+    const f = shapeMesh(sh, FL, 0.025); f.rotation.x = -Math.PI / 2; fg.add(f);
+    tube(bz([0, 0, 0.75], [s * 0.55, 0, 0.7], [s * 0.95, 0, 0.45], [s * 1.0, 0, 0], 8), [0.035, 0.03, 0.02], M2, fg, { radial: 6 });
+    return fg;
+  });
+  const head = new THREE.Group(); head.position.set(0, 1.45, 1.1); b.add(head);
+  blob(0.42, M, head, 0, 0, 0, 1, 0.9, 1.05, true); blob(0.22, CR, head, 0, -0.1, 0.33, 1.15, 0.8, 0.8);
+  blob(0.05, smat(0x3a2a3a), head, 0, -0.03, 0.52, 1.2, 0.8, 0.6);
+  [-1, 1].forEach(s => {
+    eyeBall(head, s * 0.19, 0.08, 0.3, 0.085, 0x2a1a3a).rotation.y = s * 0.5;
+    const ear = blob(0.24, M2, head, s * 0.32, 0.4, -0.05, 0.6, 1.35, 0.25); ear.rotation.z = s * -0.5;
+    const ei = blob(0.16, smat(0xf0b8d8), head, s * 0.33, 0.4, -0.01, 0.45, 1.1, 0.15); ei.rotation.z = s * -0.5;
+  });
+  const tail = new THREE.Group(); tail.position.set(0, 1.05, -0.95); b.add(tail);
+  tube(bz([0, 0, 0], [0, 0.35, -0.4], [0, 0.75, -0.6], [0, 1.0, -0.4], 10), [0.25, 0.38, 0.36, 0.1], M, tail, {}, true);
+  blob(0.3, CR, tail, 0, 0.95, -0.42, 0.9, 0.7, 0.9);
   d.userData = { b, head, flaps, tail, legs }; return d;
 }
 function makeShadowCat() {
   const d = new THREE.Group(), b = new THREE.Group(); d.add(b);
-  const N = 0x232842, N2 = 0x171a2e, GL = mat(0x6ff0ff, { emissive: 0x1aa8c8 });
-  sphM(0.65, N, b, 0, 1.35, 0, 0.85, 0.8, 1.65);
-  const legs = [[-1, 0.75], [1, 0.75], [-1, -0.75], [1, -0.75]].map(([s, z]) => { const lg = new THREE.Group(); lg.position.set(s * 0.38, 1.1, z); b.add(lg); sphM(0.22, N, lg, 0, 0, 0, 1, 1.3, 1.1); cyl(0.1, 0.08, 0.9, 6, N2, lg, 0, -0.55, 0.03); box(0.2, 0.1, 0.26, N2, lg, 0, -1.02, 0.07); return lg; });
-  const head = new THREE.Group(); head.position.set(0, 1.85, 1.15); b.add(head);
-  sphM(0.34, N, head, 0, 0, 0, 1, 0.85, 1.05); box(0.3, 0.2, 0.32, N, head, 0, -0.08, 0.3);
-  [-1, 1].forEach(s => { sphM(0.06, GL, head, s * 0.15, 0.06, 0.28, 1.3, 0.7, 0.5, { noShadow: true }); const e = mesh(new THREE.ConeGeometry(0.09, 0.25, 4), N, head, s * 0.22, 0.3, -0.02); e.rotation.z = s * -0.2; });
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 1.6 - Math.PI * 0.8; const sp = mesh(new THREE.ConeGeometry(0.07, 0.55, 4), GL, head, Math.sin(a) * 0.34, Math.cos(a) * 0.25 + 0.05, -0.25, { noShadow: true }); sp.rotation.set(-1.2, 0, -a * 0.8); }
-  for (let i = 0; i < 4; i++) { const sp = mesh(new THREE.ConeGeometry(0.06, 0.35, 4), GL, b, 0, 1.85, 0.5 - i * 0.35, { noShadow: true }); sp.rotation.x = -0.8; }
-  const tail = []; let prev = b, pz = -1.05, py = 1.5;
-  for (let i = 0; i < 7; i++) { const tg = new THREE.Group(); tg.position.set(0, py, pz); prev.add(tg); sphM(0.12, N, tg, 0, 0, -0.18, 1, 1, 1.6); tail.push(tg); prev = tg; pz = -0.32; py = 0.08; }
-  sphM(0.14, GL, prev, 0, 0, -0.32, 1, 1, 1.5, { noShadow: true });
+  const M = smat(0x232842, { shin: 40, spec: 0x445077 }), M2 = smat(0x171a2e), GL = smat(0x6ff0ff, { em: 0x1aa8c8, shin: 80 });
+  const legs = quadBody(b, { M, MB: smat(0x2e3456), M2, h: 1.2, r: 0.55, len: 2.0, claw: GL });
+  const head = new THREE.Group(); head.position.set(0, 1.75, 1.2); b.add(head);
+  tube(bz([0, -0.45, -0.4], [0, -0.25, -0.25], [0, -0.1, -0.1], [0, 0, 0], 8), [0.36, 0.3, 0.27], M, head);
+  blob(0.33, M, head, 0, 0.02, 0.05, 1, 0.85, 1.0, true);
+  tube(bz([0, -0.05, 0.15], [0, -0.06, 0.3], [0, -0.1, 0.42], [0, -0.12, 0.48], 8), [0.2, 0.17, 0.12, 0.06], M, head, { sy: 0.75 });
+  [-1, 1].forEach(s => {
+    eyeBall(head, s * 0.15, 0.06, 0.27, 0.06, 0x6ff0ff, true, true).rotation.y = s * 0.6;
+    const ear = cone(0.1, 0.26, M, head, s * 0.2, 0.3, -0.04, 0, 0, s * -0.25); ear.scale.z = 0.5;
+    for (let k = 0; k < 3; k++) tube(bz([s * 0.18, -0.08, 0.38], [s * 0.35, -0.06 - k * 0.03, 0.4], [s * 0.5, -0.05 - k * 0.05, 0.38], [s * 0.6, -0.04 - k * 0.07, 0.34], 6), [0.006, 0.005, 0.002], smat(0xcfe8ff), head, { radial: 4 });
+  });
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 1.7 - Math.PI * 0.85, x = Math.sin(a) * 0.32, y = Math.cos(a) * 0.26 + 0.05;
+    tube(bz([x, y, -0.15], [x * 1.4, y * 1.4 + 0.05, -0.35], [x * 1.7, y * 1.6 + 0.1, -0.6], [x * 1.8, y * 1.7 + 0.12, -0.85], 8), [0.07, 0.05, 0.03, 0.004], GL, head, { radial: 8 });
+  }
+  for (let i = 0; i < 5; i++) tube(bz([0, 1.75, 0.6 - i * 0.35], [0, 1.95, 0.55 - i * 0.35], [0, 2.05, 0.4 - i * 0.35], [0, 2.1, 0.25 - i * 0.35], 6), [0.06, 0.04, 0.004], GL, b, { radial: 8 });
+  const tail = chainTail(b, [0, 1.35, -1.05], 4, 0.16, M, 0.18);
+  blob(0.15, GL, tail[3], 0, 0.18, -0.9, 1, 1, 1.6);
   d.userData = { b, head, tail, legs }; return d;
 }
-/* Silueta de titán en holograma */
+/* Miembro de la tribu con armadura de placas (acero pulido) */
+function makeTribe(o) {
+  o = o || {};
+  const g = new THREE.Group(), p = {};
+  const ST = smat(0xc2c8d0, { shin: 110, spec: 0xbbbbbb }), ST2 = smat(0x8f969f, { shin: 80, spec: 0x888888 }), CL = smat(0x8a7560, { shin: 4 }), LE = smat(0x5a4232, { shin: 20 }), DK = smat(0x16181c, { shin: 5 });
+  p.legs = [-1, 1].map(s => {
+    const hip = new THREE.Group(); hip.position.set(s * 0.15, 0.86, 0); g.add(hip);
+    tube([[0, 0.02, 0], [0, -0.2, 0.01], [0, -0.4, 0.02]], [0.13, 0.12, 0.11], CL, hip, { radial: 10 }, true);
+    blob(0.14, ST, hip, 0, -0.18, 0.04, 0.95, 1.5, 0.95, true);
+    blob(0.1, ST, hip, 0, -0.43, 0.08, 1, 0.9, 0.9);
+    const fan = blob(0.09, ST2, hip, s * 0.07, -0.43, 0.08, 0.4, 0.9, 0.9);
+    tube([[0, -0.5, 0.03], [0, -0.62, 0.04], [0, -0.75, 0.02]], [0.11, 0.1, 0.09], ST, hip, { radial: 12 }, true);
+    sm(new THREE.TorusGeometry(0.1, 0.012, 6, 16), ST2, hip, 0, -0.6, 0.035).rotation.x = Math.PI / 2;
+    tube(bz([0, -0.8, -0.04], [0, -0.83, 0.06], [0, -0.84, 0.15], [0, -0.82, 0.24], 8), [0.1, 0.11, 0.09, 0.05], ST2, hip, { sy: 0.6 }, true);
+    return hip;
+  });
+  const torso = new THREE.Group(); torso.position.y = 0.86; g.add(torso);
+  tube([[0, 0.0, 0], [0, 0.3, 0], [0, 0.62, 0]], [0.25, 0.27, 0.3], CL, torso, { sx: 1.1, sy: 0.75 }, true);
+  blob(0.3, ST, torso, 0, 0.5, 0.05, 1.08, 0.72, 0.78, true);
+  blob(0.25, ST, torso, 0, 0.27, 0.06, 1.05, 0.5, 0.72);
+  blob(0.3, ST2, torso, 0, 0.5, -0.04, 1.05, 0.7, 0.62);
+  [[0.12, 0.42], [-0.12, 0.42], [0.12, 0.32], [-0.12, 0.32]].forEach(q => box(0.05, 0.015, 0.02, 0x3a2a20, torso, q[0], q[1], 0.26, { noShadow: true }));
+  sm(new THREE.TorusGeometry(0.29, 0.045, 8, 24), LE, torso, 0, 0.08, 0).scale.set(1.08, 0.72, 1).constructor;
+  torso.children[torso.children.length - 1].rotation.x = Math.PI / 2;
+  blob(0.04, smat(0xc9b46a, { shin: 80 }), torso, 0, 0.08, 0.22);
+  [-1, 1].forEach(s => { const t = blob(0.16, ST2, torso, s * 0.15, -0.06, 0.12, 0.85, 1.0, 0.35); t.rotation.x = -0.15; });
+  [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) blob(0.2 - k * 0.025, k % 2 ? ST2 : ST, torso, s * (0.37 + k * 0.02), 0.68 - k * 0.09, 0, 1.15, 0.6, 1.05, k === 0); });
+  p.arms = [-1, 1].map(s => {
+    const sh = new THREE.Group(); sh.position.set(s * 0.42, 1.47, 0); g.add(sh);
+    tube([[0, -0.05, 0], [0, -0.2, 0], [0, -0.32, 0.01]], [0.1, 0.095, 0.09], ST, sh, { radial: 10 }, true);
+    blob(0.09, ST2, sh, 0, -0.36, 0.0);
+    tube([[0, -0.4, 0.01], [0, -0.52, 0.02], [0, -0.62, 0.02]], [0.09, 0.085, 0.08], ST, sh, { radial: 10 });
+    blob(0.1, ST2, sh, 0, -0.68, 0.02, 1, 0.9, 1.15);
+    const hand = new THREE.Group(); hand.position.set(0, -0.7, 0.02); sh.add(hand); sh.userData.hand = hand;
+    return sh;
+  });
+  const head = new THREE.Group(); head.position.y = 1.58; g.add(head);
+  tube([[0, -0.05, 0], [0, 0.02, 0], [0, 0.08, 0]], [0.1, 0.095, 0.09], ST2, head, { radial: 10 });
+  blob(0.25, ST, head, 0, 0.22, -0.01, 0.98, 1.08, 1.02, true);
+  blob(0.24, ST2, head, 0, 0.05, -0.05, 1.08, 0.55, 1.0);
+  blob(0.17, ST2, head, 0, 0.1, 0.14, 1.0, 0.85, 0.75);
+  blob(0.1, DK, head, 0, 0.24, 0.17, 1.6, 0.35, 0.6);
+  [-1, 1].forEach(s => blob(0.035, smat(0x5a2a2a, { em: 0x200808 }), head, s * 0.07, 0.24, 0.23, 1, 0.7, 0.5));
+  for (let k = 0; k < 3; k++) blob(0.012, DK, head, -0.05 + k * 0.05, 0.08, 0.27);
+  box(0.03, 0.12, 0.38, ST2, head, 0, 0.45, -0.02, { noShadow: true });
+  if (o.crown) {
+    const cr = new THREE.Group(); cr.position.y = 0.46; head.add(cr);
+    const gold = smat(0xffd34a, { em: 0x5a3a00, shin: 120, spec: 0xffffff });
+    sm(new THREE.CylinderGeometry(0.2, 0.19, 0.1, 24, 1, true), smat(0xffd34a, { em: 0x5a3a00, shin: 120, spec: 0xffffff, side: THREE.DoubleSide }), cr, 0, 0, 0);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; cone(0.045, 0.15, gold, cr, Math.cos(a) * 0.19, 0.12, Math.sin(a) * 0.19); blob(0.02, gold, cr, Math.cos(a) * 0.19, 0.2, Math.sin(a) * 0.19); }
+    [0, 2, 4].forEach(i => { const a = i / 6 * TAU; blob(0.032, smat(0xe8304a, { em: 0x500010, shin: 120 }), cr, Math.cos(a) * 0.205, 0, Math.sin(a) * 0.205); });
+  }
+  if (o.partyHat) {
+    const ph = new THREE.Group(); ph.position.set(0.04, 0.48, 0); ph.rotation.z = -0.18; head.add(ph);
+    cone(0.15, 0.42, smat(0xff6fa8, { shin: 30 }), ph, 0, 0.18, 0);
+    [0.05, 0.19].forEach((y, i) => sm(new THREE.TorusGeometry(0.135 - y * 0.42, 0.018, 6, 20), smat(i ? 0x7ee0ff : 0xffd166), ph, 0, y, 0).rotation.x = Math.PI / 2);
+    blob(0.06, smat(0xffffff), ph, 0, 0.41, 0);
+  }
+  p.head = head; p.torso = torso; g.userData.parts = p; return g;
+}
+/* Silueta de titán en holograma (formas suaves) */
 function titanHolo(kind) {
-  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0x7ff0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-  const S = (r, x, y, z, sx, sy, sz) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), m); s.position.set(x, y, z); s.scale.set(sx || 1, sy || 1, sz || 1); g.add(s); return s; };
-  if (kind === 0) { S(1.2, 0, 3, 0, 1, 1.4, 0.8); S(0.6, 0, 5, 0); [-1, 1].forEach(s => { S(0.45, s * 1.6, 3.2, 0, 1, 2.6, 1); S(0.5, s * 0.6, 1, 0, 1, 2, 1); }); for (let i = 0; i < 5; i++) { const br = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.6, 4), m); br.position.set(rr(-1, 1), 5.6, rr(-0.4, 0.4)); br.rotation.z = rr(-0.8, 0.8); g.add(br); } }
-  else if (kind === 1) { S(1.5, 0, 3, 0, 1.2, 1.1, 0.9); S(0.7, 0, 4.6, 0.4); [-1, 1].forEach(s => { S(0.6, s * 1.9, 2.2, 0.3, 1, 2.6, 1); S(0.45, s * 0.7, 0.9, 0, 1, 1.8, 1); }); }
-  else { S(1.0, 0, 3.2, 0, 0.9, 1.3, 0.8); S(0.5, 0, 4.8, 0.2); [-1, 1].forEach(s => { const w = new THREE.Mesh(new THREE.ConeGeometry(1.2, 3.6, 3), m); w.position.set(s * 2.0, 3.6, -0.3); w.rotation.z = s * 1.2; g.add(w); S(0.35, s * 0.5, 1.2, 0, 1, 2.2, 1); }); }
+  const g = new THREE.Group(), m = smat(0x7ff0ff, { add: true, op: 0.5 });
+  const B = (r, x, y, z, sx, sy, sz) => blob(r, m, g, x, y, z, sx, sy, sz);
+  const T = (pts, radii) => tube(pts, radii, m, g, { radial: 10 });
+  if (kind === 0) {
+    B(1.1, 0, 3.2, 0, 1, 1.4, 0.8); B(0.55, 0, 5.0, 0.1);
+    [-1, 1].forEach(s => { T(bz([s * 0.9, 4.0, 0], [s * 1.8, 3.6, 0.2], [s * 2.0, 2.4, 0.3], [s * 1.9, 1.4, 0.4]), [0.4, 0.32, 0.28]); T(bz([s * 0.5, 2.0, 0], [s * 0.6, 1.2, 0], [s * 0.6, 0.6, 0.1], [s * 0.65, 0, 0.2]), [0.45, 0.38, 0.35]); });
+    for (let i = 0; i < 6; i++) { const a = rr(-1, 1); T(bz([0, 5.3, 0], [a * 0.6, 6.0, 0], [a * 1.4, 6.6, 0.2], [a * 1.9, 7.0, rr(-0.4, 0.4)]), [0.18, 0.1, 0.02]); }
+  } else if (kind === 1) {
+    B(1.5, 0, 3.0, 0, 1.2, 1.05, 0.9); B(0.65, 0, 4.55, 0.45);
+    [-1, 1].forEach(s => { B(0.75, s * 1.4, 3.9, 0, 1, 0.8, 1); T(bz([s * 1.6, 3.6, 0], [s * 2.2, 2.8, 0.4], [s * 2.3, 1.6, 0.5], [s * 2.1, 0.4, 0.6]), [0.55, 0.48, 0.42]); T(bz([s * 0.7, 1.8, 0], [s * 0.8, 1.1, 0], [s * 0.8, 0.5, 0.1], [s * 0.8, 0, 0.2]), [0.48, 0.4, 0.38]); });
+  } else {
+    B(0.9, 0, 3.3, 0, 0.9, 1.3, 0.8); B(0.45, 0, 4.85, 0.25);
+    [-1, 1].forEach(s => {
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.bezierCurveTo(s * 1.4, 1.2, s * 2.8, 1.4, s * 3.6, 0.8); sh.bezierCurveTo(s * 2.8, 0.2, s * 2.0, -0.6, s * 0.8, -1.4); sh.lineTo(0, 0);
+      const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 16), m); w.position.set(s * 0.5, 3.7, -0.2); g.add(w);
+      T(bz([s * 0.4, 1.8, 0], [s * 0.45, 1.0, 0], [s * 0.45, 0.5, 0.1], [s * 0.5, 0, 0.2]), [0.32, 0.26, 0.24]);
+    });
+  }
   return g;
 }
 
@@ -3078,7 +3271,7 @@ buildWorld = 'ark';
     const iu = iw.userData; iu.head.rotation.y = Math.sin(t * 0.6) * 0.4; iu.wings.forEach((w, i) => w.rotation.z = (i ? -1 : 1) * (0.15 + Math.sin(t * 1.5) * 0.12)); iu.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 1.6 - i * 0.5) * 0.15); iu.b.position.y = Math.sin(t * 1.3) * 0.03;
     const wu = wy.userData; wy.position.set(WP.x + Math.sin(t * 0.4) * 1.5, 3.6 + Math.sin(t * 1.6) * 0.5, WP.z + Math.cos(t * 0.3) * 1.2); wy.rotation.y = -2.4 + Math.sin(t * 0.4) * 0.3;
     wu.wings.forEach((w, i) => w.rotation.z = (i ? -1 : 1) * Math.sin(t * 4) * 0.5); wu.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 2 - i * 0.5) * 0.15); wu.head.rotation.x = Math.sin(t * 0.9) * 0.1;
-    const gu = gl.userData; gu.b.scale.y = 1 + Math.sin(t * 1.6) * 0.03; gu.head.rotation.y = Math.sin(t * 0.7) * 0.4; const fk = Math.max(0, Math.sin(t * 0.5)) * 0.35; gu.flaps.forEach((f, i) => f.rotation.y = (i ? -1 : 1) * (0.15 + fk)); gu.tail.rotation.y = Math.sin(t * 1.2) * 0.3;
+    const gu = gl.userData; gu.b.scale.y = 1 + Math.sin(t * 1.6) * 0.03; gu.head.rotation.y = Math.sin(t * 0.7) * 0.4; const fk = Math.max(0, Math.sin(t * 0.5)) * 0.35; gu.flaps.forEach((f, i) => f.rotation.z = (i ? -1 : 1) * (0.05 + fk)); gu.tail.rotation.y = Math.sin(t * 1.2) * 0.3;
     const su = sc.userData; su.head.rotation.y = Math.sin(t * 0.5) * 0.35; su.tail.forEach((s, i) => s.rotation.y = Math.sin(t * 1.3 - i * 0.4) * 0.2); su.b.position.y = Math.sin(t * 1.4) * 0.03;
   });
   addInteract(9, -3.5, 4.2, 'Mirar al T-rex', () => say('T-rex', pick(CONFIG.ark.trex)), null);
@@ -3108,25 +3301,53 @@ buildWorld = 'ark';
   emitter({ n: 30, color: 0xffffff, size: 0.6, life: 1.2, normal: true, opacity: 0.5, origin: () => V(pp.x + rr(-0.7, 0.7), 0.3, pp.z + rr(-0.7, 0.7)), vel: () => V(rr(-0.4, 0.4), rr(0.4, 1.1), rr(-0.4, 0.4)) });
   solid(WX, WZ, 3.8); solid(pp.x, pp.z, 2.2);
 
-  // ---- Torre de cristal con los titanes en su data ----
+  // ---- Obelisco de cristal con los titanes en su data ----
   const tw = new THREE.Group(); tw.position.set(0, 10, -78); scene.add(tw);
-  const tr = mesh(new THREE.ConeGeometry(4, 8, 6), 0x7a7a8a, tw, 0, -4, 0); tr.rotation.x = Math.PI;
-  const spire = mesh(new THREE.OctahedronGeometry(3.2), mat(0xb08aff, { emissive: 0x4a2a9a, transparent: true, opacity: 0.9 }), tw, 0, 9, 0, { noShadow: true }); spire.scale.y = 3.6;
-  mesh(new THREE.CylinderGeometry(2.2, 2.2, 90, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x7ff0ff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), tw, 0, 45, 0, { noShadow: true });
-  const tRings = [0, 1].map(i => { const r = mesh(new THREE.TorusGeometry(6 + i * 2, 0.15, 6, 40), new THREE.MeshBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }), tw, 0, 9, 0, { noShadow: true }); return r; });
+  const ROCK = smat(0x8a8494, { shin: 6 }), ROCK2 = smat(0x6e6878), MOSS = smat(0x6fae62, { shin: 4 });
+  const CRY = smat(0xc4a8ff, { shin: 140, spec: 0xffffff, em: 0x4a2a9a, op: 0.88 }), CORE = smat(0x9ff4ff, { em: 0x2ab8d8, shin: 60 });
+  const RUNE = smat(0x7ff0ff, { em: 0x3ad8f0 }), METAL = smat(0xd8c08a, { shin: 120, spec: 0xffffff, em: 0x2a1a00 });
+  // base de roca flotante con perfil curvo
+  const prof = new THREE.CubicBezierCurve(new THREE.Vector2(0.2, -13), new THREE.Vector2(3.5, -9), new THREE.Vector2(9, -2.5), new THREE.Vector2(8.5, 0)).getPoints(24);
+  prof.push(new THREE.Vector2(7.8, 0.6), new THREE.Vector2(0, 0.7));
+  const base = sm(new THREE.LatheGeometry(prof, 28), ROCK, tw, 0, 0, 0, true);
+  [-1.5, -4.0, -7.0].forEach((y, i) => { const r = sm(new THREE.TorusGeometry(8.3 - i * 2.4 + (i === 0 ? 0 : 0.3), 0.35, 8, 40), ROCK2, tw, 0, y, 0); r.rotation.x = Math.PI / 2; r.scale.set(1, 1, 0.7); });
+  const moss = sm(new THREE.CylinderGeometry(7.9, 7.9, 0.25, 32), MOSS, tw, 0, 0.72, 0); 
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; blob(rr(0.8, 1.4), ROCK, tw, Math.cos(a) * 7.2, 0.9, Math.sin(a) * 7.2, 1.1, 0.8, 1); }
+  // pedestal de tres niveles
+  [[5.2, 0.6, 1.1], [4.0, 0.6, 1.7], [3.0, 0.6, 2.3]].forEach(([r, h, y]) => sm(new THREE.CylinderGeometry(r, r * 1.05, h, 8), smat(0xd8d2c4, { shin: 20 }), tw, 0, y, 0, true));
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; sm(new THREE.BoxGeometry(0.5, 0.08, 0.05), RUNE, tw, Math.cos(a) * 5.25, 1.1, Math.sin(a) * 5.25).rotation.y = -a + Math.PI / 2; }
+  // aguja de cristal: perfil de Bézier girado
+  const sp = new THREE.CubicBezierCurve(new THREE.Vector2(2.2, 0), new THREE.Vector2(3.6, 6), new THREE.Vector2(1.6, 14), new THREE.Vector2(0.02, 24)).getPoints(40);
+  const spire = sm(new THREE.LatheGeometry(sp, 6), CRY, tw, 0, 2.6, 0, true);
+  const core = sm(new THREE.LatheGeometry(new THREE.CubicBezierCurve(new THREE.Vector2(0.9, 0), new THREE.Vector2(1.6, 6), new THREE.Vector2(0.7, 13), new THREE.Vector2(0.01, 21)).getPoints(30), 12), CORE, tw, 0, 3.2, 0);
+  const bands = [4, 8, 12, 16, 19.5].map((y, i) => { const r = [3.0, 2.95, 2.35, 1.55, 0.95][i]; const bd = sm(new THREE.TorusGeometry(r, 0.09, 8, 48), RUNE, tw, 0, 2.6 + y, 0); bd.rotation.x = Math.PI / 2; return bd; });
+  // aros dorados con nodos
+  const tRings = [0, 1].map(i => { const rg = new THREE.Group(); rg.position.y = 12; tw.add(rg);
+    sm(new THREE.TorusGeometry(6.5 + i * 2.2, 0.16, 10, 80), METAL, rg, 0, 0, 0);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; blob(0.32, RUNE, rg, Math.cos(a) * (6.5 + i * 2.2), Math.sin(a) * (6.5 + i * 2.2), 0); }
+    return rg; });
+  const shards = [];
+  for (let i = 0; i < 10; i++) { const c = sm(new THREE.OctahedronGeometry(rr(0.4, 0.8)), CRY, tw, 0, 0, 0); c.scale.y = 2.2; shards.push({ c, a: rnd() * TAU, r: rr(4.5, 7), y: rr(4, 20), sp: rr(0.2, 0.5) }); }
+  mesh(new THREE.CylinderGeometry(1.4, 1.4, 90, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7ff0ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), tw, 0, 70, 0, { noShadow: true });
+  const tGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xb08aff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); tGlow.scale.set(22, 22, 1); tGlow.position.y = 14; tw.add(tGlow);
   const titans = [0, 1, 2].map(k => {
     const cub = new THREE.Group(); tw.add(cub);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(5.5, 7, 5.5)), new THREE.LineBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: 0.8 }));
-    edges.position.y = 3; cub.add(edges); const ti = titanHolo(k); cub.add(ti); return cub;
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(6, 7.6, 6)), new THREE.LineBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: 0.85 }));
+    frame.position.y = 3.6; cub.add(frame);
+    const fill = new THREE.Mesh(new THREE.BoxGeometry(6, 7.6, 6), smat(0x5fd8ff, { add: true, op: 0.07 })); fill.position.y = 3.6; cub.add(fill);
+    cub.add(titanHolo(k)); return cub;
   });
   const data = arkPanel(['DATA DE LA TRIBU ENEMIGA', '3 titanes (son nuestros)'], 16, 4.2, { border: '#ff6a6a', title: '#ff9a9a' });
-  data.position.set(0, 25, 4); tw.add(data);
-  anims.push(t => {
-    spire.rotation.y = t * 0.3; tw.position.y = 10 + Math.sin(t * 0.4) * 0.8;
-    tRings.forEach((r, i) => r.rotation.set(Math.PI / 2 + Math.sin(t * 0.3 + i) * 0.3, 0, t * (i ? -0.4 : 0.3)));
-    titans.forEach((c, i) => { const a = t * 0.15 + i / 3 * TAU; c.position.set(Math.cos(a) * 12, 4 + Math.sin(t * 0.8 + i) * 1.5, Math.sin(a) * 12); c.rotation.y = -a; });
+  data.position.set(0, 30, 4); tw.add(data);
+  anims.push((t, dt) => {
+    spire.rotation.y = t * 0.15; core.rotation.y = -t * 0.3; tw.position.y = 10 + Math.sin(t * 0.4) * 0.8;
+    bands.forEach((b, i) => b.scale.setScalar(1 + Math.sin(t * 2 - i * 0.7) * 0.03));
+    tRings.forEach((r, i) => r.rotation.set(Math.PI / 2 + Math.sin(t * 0.3 + i) * 0.35, Math.sin(t * 0.2 + i) * 0.3, t * (i ? -0.25 : 0.2)));
+    shards.forEach(s => { s.a += dt * s.sp; s.c.position.set(Math.cos(s.a) * s.r, s.y + Math.sin(t + s.r) * 0.5, Math.sin(s.a) * s.r); s.c.rotation.y = s.a * 2; });
+    titans.forEach((c, i) => { const a = t * 0.12 + i / 3 * TAU; c.position.set(Math.cos(a) * 14, 6 + Math.sin(t * 0.8 + i) * 1.5, Math.sin(a) * 14); c.rotation.y = -a; });
+    tGlow.material.opacity = 0.4 + Math.sin(t * 1.5) * 0.1;
   });
-  addInteract(0, -27, 5, 'Mirar la torre de cristal', () => say('La data enemiga', pick(CONFIG.ark.titanes)), null);
+  addInteract(0, -27, 5, 'Mirar el obelisco', () => say('La data enemiga', pick(CONFIG.ark.titanes)), null);
 })();
 buildWorld = 'main';
 const arkObjs = scene.children.filter(o => !mainObjs.includes(o) && !sharedObjs.has(o));
